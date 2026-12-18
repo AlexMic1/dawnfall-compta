@@ -32,6 +32,8 @@ Modifs demandées par Alex, à faire par lot. Les plus récentes en bas.
 32. **Donner du volume aux vignettes** : aujourd'hui elles sont plates. Lecture retenue : les 4 grosses touches Achat/Vente/Perte/Butin et les encadrés (Lots, Saisies…). Ombre portée en couches, liseré clair en haut comme un panneau de cockpit éclairé, léger dégradé, et une touche qui "s'enfonce" quand on clique. Garder la lisibilité et le style DAWNFALL. Retenu le 18/12 : style C (rétroéclairé) pour les 4 touches, style A (cockpit) pour les encadrés, voir poc/. Animations : survol (monte, s'éclaire), appui (s'enfonce), relâche, 100 à 150 ms, réduites si l'appareil le demande. (18/12)
 33. **Logo DAWNFALL en fond** : style C retenu le 18/12 (halo en couleur en haut de page, derrière le titre et les touches, qui s'efface vers le bas). Atténuer sur téléphone pour garder "Ouverte par…" et "Clôturer" lisibles. Les encadrés restent opaques. POC : poc/fond-c.css, logo copié dans docs/img/logo-dawnfall.png. (18/12)
 
+34. **Pour la 1.2 : boutons "Ramener dans cette soirée" pas alignés** dans l'encadré du stock reporté (signalé par Alex le 18/12, en réel). Faire aussi la relecture design et accessibilité complète de la 1.1 (étape de relecture de la chaîne design, pas encore faite).
+
 ## Propositions de Claude (revue des écrans du 18/12, validées par Alex)
 
 15. **Bug d'affichage confirmé** : le bouton "Annuler la saisie" a un texte rouge sur fond orange, illisible. Lié au point 10.
