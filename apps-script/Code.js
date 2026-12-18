@@ -6,7 +6,7 @@
 
 const SCHEMA = {
   Membres: ['id', 'discord_id', 'pseudo', 'statut', 'etat_acces', 'fondateur', 'demande_le', 'valide_par', 'valide_le'],
-  Marchandises: ['id', 'nom', 'unite', 'cree_par', 'cree_le'],
+  Marchandises: ['id', 'nom', 'unite', 'cree_par', 'cree_le', 'alias'],
   Soirees: ['id', 'nom', 'ouverte_par', 'ouverte_le', 'etat', 'cloturee_par', 'cloturee_le'],
   Participants: ['soiree_id', 'membre_id', 'etat', 'redistribuer_part', 'ajoute_le', 'retire_par', 'retire_le'],
   Lots: ['id', 'soiree_id', 'marchandise_id', 'lot_origine_id', 'regle_benefice', 'regle_pertes', 'etat', 'garde_par', 'cree_par', 'cree_le'],
@@ -17,15 +17,29 @@ const SCHEMA = {
 };
 const DUREE_SESSION_MS = 7 * 24 * 3600 * 1000;
 
-// À lancer une fois depuis l'éditeur : en-têtes et format texte (évite que Google transforme les identifiants en nombres).
+// Colonnes du Sheet : celles des données, plus une colonne lisible à côté de chaque id
+// (pseudo du membre, nom de la marchandise). Le script les remplit et les ignore à la lecture.
+const estIdMembre = c => c === 'membre_id' || c === 'de_membre' || c === 'a_membre' || c.endsWith('_par');
+function colonnesFeuille(nom) {
+  const cols = [];
+  for (const c of SCHEMA[nom]) {
+    cols.push(c);
+    if (estIdMembre(c)) cols.push(c + '_pseudo');
+    if (c === 'marchandise_id' || (nom === 'Mouvements' && c === 'lot_id')) cols.push('marchandise_nom');
+  }
+  return cols;
+}
+
+// À lancer depuis l'éditeur à l'installation et après chaque mise à jour du script :
+// crée les onglets, passe tout en texte, et réécrit chaque onglet dans la disposition actuelle.
 function installer() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  for (const [nom, colonnes] of Object.entries(SCHEMA)) {
+  for (const nom of Object.keys(SCHEMA)) {
     const f = ss.getSheetByName(nom) || ss.insertSheet(nom);
-    f.getRange(1, 1, 1, colonnes.length).setValues([colonnes]).setFontWeight('bold');
     f.setFrozenRows(1);
-    f.getRange(1, 1, f.getMaxRows(), Math.max(colonnes.length, f.getMaxColumns())).setNumberFormat('@');
+    f.getRange(1, 1, f.getMaxRows(), f.getMaxColumns()).setNumberFormat('@');
   }
+  enregistrer(chargerBase(), Object.keys(SCHEMA), {}, true);
 }
 
 function doPost(e) {
@@ -142,21 +156,41 @@ function chargerBase() {
   const base = {};
   for (const [nom, colonnes] of Object.entries(SCHEMA)) {
     const f = ss.getSheetByName(nom);
+    const largeur = f.getLastColumn();
     const n = f.getLastRow() - 1;
-    const lignes = n > 0 ? f.getRange(2, 1, n, colonnes.length).getValues() : [];
-    base[nom] = lignes.map(l => Object.fromEntries(colonnes.map((c, i) => [c, String(l[i])])));
+    if (!largeur || n <= 0) { base[nom] = []; continue; }
+    // Lecture par nom de colonne : marche avant comme après la migration.
+    const entete = f.getRange(1, 1, 1, largeur).getValues()[0].map(String);
+    const pos = colonnes.map(c => entete.indexOf(c));
+    base[nom] = f.getRange(2, 1, n, largeur).getValues().map(l => Object.fromEntries(colonnes.map((c, i) => [c, pos[i] < 0 ? '' : String(l[pos[i]])])));
   }
   return base;
 }
 
-// Réécrit les onglets modifiés. Le journal ne fait qu'ajouter des lignes.
-function enregistrer(base, modifies, tailles) {
+// Réécrit les onglets modifiés (en-tête compris). Le journal ne fait qu'ajouter des lignes.
+// Un pseudo ou un nom de marchandise change : on réécrit tout, pour garder les colonnes lisibles à jour.
+function enregistrer(base, modifies, tailles, toutReecrire) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  for (const nom of modifies) {
-    const colonnes = SCHEMA[nom];
+  const pseudo = Object.fromEntries(base.Membres.map(m => [m.id, m.pseudo]));
+  const nomMarch = Object.fromEntries(base.Marchandises.map(m => [m.id, m.nom]));
+  const marchDuLot = Object.fromEntries(base.Lots.map(l => [l.id, l.marchandise_id]));
+  const lisible = (nom, o, c) => {
+    if (c.endsWith('_pseudo')) return pseudo[o[c.slice(0, -7)]] || '';
+    if (c === 'marchandise_nom') return nomMarch[nom === 'Mouvements' ? marchDuLot[o.lot_id] : o.marchandise_id] || '';
+    return o[c] === undefined ? '' : o[c];
+  };
+  const tous = toutReecrire || modifies.includes('Membres') || modifies.includes('Marchandises');
+  const onglets = tous ? Object.keys(SCHEMA).filter(o => o !== 'Journal' || modifies.includes('Journal') || toutReecrire) : modifies;
+  for (const nom of onglets) {
+    const colonnes = colonnesFeuille(nom);
     const f = ss.getSheetByName(nom);
-    const depart = nom === 'Journal' ? tailles.Journal : 0;
-    const lignes = base[nom].slice(depart).map(o => colonnes.map(c => (o[c] === undefined ? '' : neutraliser(o[c]))));
+    const ajout = nom === 'Journal' && !toutReecrire;
+    const depart = ajout ? tailles.Journal : 0;
+    const lignes = base[nom].slice(depart).map(o => colonnes.map(c => neutraliser(lisible(nom, o, c))));
+    if (!ajout) f.getRange(1, 1, 1, colonnes.length).setValues([colonnes]).setFontWeight('bold');
     if (lignes.length) f.getRange(2 + depart, 1, lignes.length, colonnes.length).setValues(lignes);
+    // Onglet raccourci (purge, fusion) : on vide les lignes en trop.
+    const fin = f.getLastRow();
+    if (!ajout && fin > base[nom].length + 1) f.getRange(base[nom].length + 2, 1, fin - base[nom].length - 1, f.getMaxColumns()).clearContent();
   }
 }

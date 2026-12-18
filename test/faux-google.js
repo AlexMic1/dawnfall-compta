@@ -9,12 +9,14 @@ function fauxGoogle({ serveurs }) {
     const cellules = []; // lignes de tableaux
     return {
       getLastRow: () => cellules.length,
+      getLastColumn: () => Math.max(0, ...cellules.map(l => (l || []).length)),
       getMaxRows: () => 1000, getMaxColumns: () => 26,
       setFrozenRows() {},
       getRange: (ligne, col, n, m) => ({
         setValues(v) { v.forEach((l, i) => { cellules[ligne - 1 + i] = l.map(x => (typeof x === 'string' && x.startsWith("'") ? x.slice(1) : x)); }); return this; },
         getValues: () => cellules.slice(ligne - 1, ligne - 1 + n).map(l => l.slice(col - 1, col - 1 + m)),
         setFontWeight() { return this; }, setNumberFormat() { return this; },
+        clearContent() { if (ligne - 1 + n >= cellules.length) cellules.length = ligne - 1; else for (let i = 0; i < n; i++) cellules[ligne - 1 + i] = []; return this; },
       }),
       cellules,
     };
