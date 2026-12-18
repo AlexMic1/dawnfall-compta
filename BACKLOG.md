@@ -27,6 +27,8 @@ Modifs demandées par Alex, à faire par lot. Les plus récentes en bas.
 27. **Revenir sur la clôture** : rouvrir une soirée clôturée, ou changer les choix de stock (reporté ou perdu, qui le garde en soute). Réservé Trésorier et plus. (18/12)
 28. **Renommer une soirée.** (18/12)
 29. **Rappel des dettes restantes** : bandeau à l'ouverture de l'app ("Tu dois encore 75 333 aUEC à Kestrel"), et badge "reste à régler" sur les soirées clôturées concernées, dans l'Historique. Idée d'un testeur, validée par Alex. (18/12)
+30. **Ramener du stock reporté dans la soirée** : un bouton "Ramener dans cette soirée" sur chaque lot de l'encadré Stock reporté. Quand celui qui le garde en soute s'inscrit à une soirée, l'app lui propose de le ramener (sans le faire d'office). Aujourd'hui, le lot ne revient que si on choisit "Vente" puis ce lot. Idée d'un testeur. (18/12)
+31. **Quantité du stock reporté** : afficher la quantité restante (et le coût moyen) dans l'encadré Stock reporté et dans la liste de choix de la vente. Idée d'un testeur. (18/12)
 
 ## Propositions de Claude (revue des écrans du 18/12, validées par Alex)
 
