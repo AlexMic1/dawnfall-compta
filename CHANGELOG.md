@@ -5,6 +5,27 @@ La spec à jour est dans [SPEC.md](SPEC.md).
 
 Numérotation : 1.0, 1.1, 1.2… tant que l'app garde la même échelle et le même périmètre. On passe à 2.0 quand on change d'échelle ou qu'on ajoute des fonctionnalités d'un autre type.
 
+## 1.2 (18/12/2026, page seulement, rien à recoller dans le script)
+
+Réactivité
+- Mesure du temps de chaque appel, visible dans Gestion > Temps de réponse (point 44).
+- Affichage immédiat des saisies, file d'envoi dans l'ordre, Réessayer / Modifier / Abandonner en cas d'échec (point 45).
+- Anti double clic sur toutes les actions.
+
+Affichage
+- Bandeau d'en-tête sur les encadrés, titres plus marqués, compteurs (point 50).
+- PC : Lots, Saisies et Stock reporté défilent dans leur encadré. Téléphone : 10 saisies puis "Voir plus" (points 38 et 50).
+- Téléphone : tableaux en cartes, plus rien de coupé (point 35).
+- Boutons de fin de ligne alignés, "Ramener" et "Réglé" (points 34 et 36).
+- Pastilles d'acheteur bien annoncées aux lecteurs d'écran (point 37).
+- "Règle de partage" toujours en haut à droite du lot (point 39).
+- Clôture : "Même choix pour tous les lots" (point 40).
+- Saisie : champ Lieu aligné, unité dans le libellé de la quantité (point 41).
+- En-tête "Stock reporté" sur une ligne (point 42). Journal groupé par jour (point 43).
+
+Tests
+- Nouveau test rapide (`npm run rapide`, environ 10 secondes) : affichage immédiat, file d'envoi, coupure réseau, refus du serveur, double clic, mesures, accessibilité, débordement sur téléphone.
+
 ## 1.1 (18/12/2026, [PR 4](https://github.com/AlexMic1/dawnfall-compta/pull/4))
 
 Mise à jour du script nécessaire : coller les 3 fichiers, lancer `installer()`, puis nouvelle version du déploiement (voir DEPLOIEMENT.md).

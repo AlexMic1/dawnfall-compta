@@ -3,7 +3,7 @@
 const C = window.CONFIG;
 const $app = document.getElementById('app');
 const $fen = document.getElementById('fenetre');
-const S = { etat: null, soireeId: null, envoi: false, vus: new Set(), dialogue: null };
+const S = { etat: null, soireeId: null, vus: new Set(), dialogue: null, file: Promise.resolve(), enVol: new Set(), nEnvois: 0, attente: [], nbSaisies: 10 };
 
 // ---------- Outils ----------
 
@@ -97,12 +97,33 @@ const bulle = (titre, texte) => { const id = 'bulle-' + (++nBulle); return html`
 // ---------- Serveur ----------
 
 const session = () => localStorage.getItem('session');
+
+// Mesure des temps (point 44) : chaque appel note sa durée totale et le poids de la réponse.
+// Les 200 dernières mesures restent dans ce navigateur ; l'écran Gestion les résume.
+const MESURES_MAX = 200;
+function lireMesures() { try { return JSON.parse(localStorage.getItem('mesures') || '[]'); } catch (e) { return []; } }
+function noterMesure(m) {
+  try { const l = lireMesures(); l.push(m); localStorage.setItem('mesures', JSON.stringify(l.slice(-MESURES_MAX))); } catch (e) { /* stockage plein : on ne mesure pas */ }
+}
+
 async function api(action, donnees = {}) {
-  let r;
+  let r, texte;
+  const t0 = performance.now();
+  const mesure = { action, le: new Date().toISOString(), ok: false };
   try {
     r = await fetch(C.SCRIPT_URL, { method: 'POST', body: JSON.stringify({ action, donnees, session: session() }) });
-  } catch (e) { throw new Error('Pas de réseau. Vérifie ta connexion, puis réessaie.'); }
-  const j = await r.json().catch(() => ({ ok: false, erreur: 'Réponse illisible du serveur. Réessaie.' }));
+    texte = await r.text();
+  } catch (e) {
+    noterMesure({ ...mesure, ms: Math.round(performance.now() - t0), erreur: 'reseau' });
+    const err = new Error('Pas de réseau. Vérifie ta connexion, puis réessaie.'); err.reseau = true; throw err;
+  }
+  mesure.ms = Math.round(performance.now() - t0);
+  mesure.ko = Math.round(texte.length / 1024);
+  let j;
+  try { j = JSON.parse(texte); } catch (e) { j = { ok: false, erreur: 'Réponse illisible du serveur. Réessaie.' }; }
+  if (j.temps) mesure.serveur = j.temps; // rempli par le script à partir de la 1.3
+  mesure.ok = !!j.ok;
+  noterMesure(mesure);
   if (!j.ok) {
     if (/Session expirée/.test(j.erreur)) { localStorage.removeItem('session'); S.etat = null; rendre(); }
     throw new Error(j.erreur);
@@ -111,26 +132,31 @@ async function api(action, donnees = {}) {
 }
 
 // Envoie une action, montre l'état de l'envoi, puis affiche les données à jour.
-async function agir(action, donnees, okTexte = 'Enregistré') {
-  if (S.envoi) return null;
-  S.envoi = true;
-  const t = toast('Envoi en cours…');
+// Les écritures partent une par une, dans l'ordre (file d'envoi). La même action, avec les mêmes
+// données, n'est pas renvoyée tant que la première est en route (double clic).
+async function agir(action, donnees, okTexte = 'Enregistré', { silencieux = false } = {}) {
+  const cle = action + JSON.stringify(donnees);
+  if (S.enVol.has(cle)) return null;
+  S.enVol.add(cle); S.nEnvois++;
+  const t = silencieux ? null : toast('Envoi en cours…');
+  const tour = S.file.then(() => api(action, donnees));
+  S.file = tour.catch(() => {});
   try {
-    const d = await api(action, donnees);
+    const d = await tour;
     S.etat = d.etat;
     rendre();
-    toast(okTexte, 'ok', null, t);
+    if (!silencieux) toast(okTexte, 'ok', null, t);
     return d.resultat;
   } catch (e) {
-    toast(e.message, 'echec', () => agir(action, donnees, okTexte), t);
+    if (!silencieux) toast(e.message, 'echec', [{ texte: 'Réessayer', f: () => agir(action, donnees, okTexte).catch(() => {}) }], t);
     throw e;
   } finally {
-    S.envoi = false;
+    S.enVol.delete(cle); S.nEnvois--;
   }
 }
 
 async function rafraichir() {
-  if (!session() || S.envoi || document.visibilityState !== 'visible') return;
+  if (!session() || S.nEnvois || document.visibilityState !== 'visible') return;
   try {
     S.etat = (await api('etat'));
     if (document.activeElement && document.activeElement.id === 'recherche') majSaisies(); else if (!S.visite) rendre();
@@ -246,6 +272,7 @@ const AIDE = {
 
 function vueSoiree(idDemande) {
   const s = soiree(idDemande);
+  if (S.soireeId !== s.id) S.nbSaisies = 10;
   S.soireeId = s.id;
   const dec = s.decompte;
   const participe = jeParticipe(s.id);
@@ -274,7 +301,7 @@ function vueSoiree(idDemande) {
           <div class="puces">${presents(s.id).map(p => html`<span class="puce">${pseudo(p.membre_id)}${modifiable && s.etat === 'ouverte' ? html`<button data-act="retirer" data-membre="${p.membre_id}" aria-label="Retirer ${pseudo(p.membre_id)}">×</button>` : ''}</span>`)}
           ${s.etat === 'ouverte' && gestion ? html`<button class="discret" data-act="ajouterParticipant">+ Ajouter un membre</button>` : ''}</div>
         </section>
-        <section class="bloc" id="lots"><h2><span>Lots${bulle('Lots', AIDE.lots)}</span></h2>${vueLots(s, modifiable)}</section>
+        <section class="bloc" id="lots"><h2><span>Lots${bulle('Lots', AIDE.lots)}</span> <small>${lotsDe(s.id).length}</small></h2>${vueLots(s, modifiable)}</section>
         ${vueReportes(s, gestion)}
       </div>
       <div>
@@ -297,11 +324,22 @@ function filtrerSaisies(s) {
     return normaliser(texte).includes(q);
   });
 }
+// Saisie en cours d'envoi (affichage immédiat) ou en échec.
+function vueAttente(a) {
+  const d = a.d;
+  return html`<li data-id="att-${d.client_id}" class="attente ${a.etat}"><span class="corps">
+      <span class="l1"><span><b>${TYPES[d.type].nom}</b> ${nq.format(Number(d.quantite))} ${a.march.unite} ${a.march.nom}</span>${Number(d.montant_total) ? aUEC(Number(d.montant_total)) : ''}</span>
+      <span class="meta">${a.etat === 'echec' ? `Non enregistrée : ${a.erreur}` : 'Envoi en cours…'}</span>
+    </span>${a.etat === 'echec' ? html`<span class="actions"><button class="discret" data-act="renvoyer" data-client="${d.client_id}">Réessayer</button></span>` : ''}</li>`;
+}
 function listeSaisies(s) {
   const mvts = filtrerSaisies(s);
-  if (!mouvementsDe(s.id).length) return html`<p class="vide"><strong>Aucune saisie pour l’instant.</strong>Utilise les touches Achat, Vente, Perte ou Butin en haut.</p>`;
-  if (!mvts.length) return html`<p class="vide"><strong>Aucune saisie ne correspond.</strong>Change le filtre ou efface la recherche.</p>`;
-  return html`<ul class="liste">${mvts.map(m => vueMouvement(m, s))}</ul>`;
+  const attente = S.attente.filter(a => a.d.soiree_id === s.id).slice().reverse();
+  if (!mouvementsDe(s.id).length && !attente.length) return html`<p class="vide"><strong>Aucune saisie pour l’instant.</strong>Utilise les touches Achat, Vente, Perte ou Butin en haut.</p>`;
+  if (!mvts.length && !attente.length) return html`<p class="vide"><strong>Aucune saisie ne correspond.</strong>Change le filtre ou efface la recherche.</p>`;
+  const reste = mvts.length - S.nbSaisies;
+  return html`<ul class="liste">${attente.map(vueAttente)}${mvts.slice(0, S.nbSaisies).map(m => vueMouvement(m, s))}</ul>
+    ${reste > 0 ? html`<button class="discret plus" data-act="plusSaisies">Voir plus (${reste} de plus)</button>` : ''}`;
 }
 function vueSaisies(s) {
   return html`<div class="filtres">
@@ -323,13 +361,12 @@ function vueLots(s, modifiable) {
     return html`<div class="lot" data-id="${l.id}">
       <div class="lot-tete"><h3>${m.nom}${l.lot_origine_id ? ' (stock reporté)' : ''}</h3>${aUEC(calc.resultat, true)}</div>
       <p class="lot-chiffres">Stock ${nq.format(calc.stock)} ${m.unite} · coût moyen ${nf.format(calc.cout_moyen)} aUEC/${m.unite}${l.regle_pertes === 'acheteur' ? ' · pertes à la charge des acheteurs' : ''}${etat ? ` · ${etat}` : ''}</p>
-      <div class="puces" role="group" aria-label="Qui partage le bénéfice de ce lot" style="margin-top:8px">
-        <span class="puces-titre">Partagent le bénéfice :${i === 0 ? bulle('Pastilles', AIDE.pastilles) : ''}</span>
+      <div class="puces-tete"><span class="puces-titre">Partagent le bénéfice :${i === 0 ? bulle('Pastilles', AIDE.pastilles) : ''}</span>${ouvert ? html`<button class="discret" data-act="regle" data-lot="${l.id}">Règle de partage</button>` : ''}</div>
+      <div class="puces" role="group" aria-label="Qui partage le bénéfice de ce lot">
         ${liste.map(c => {
           const verrou = ach.has(c.membre_id) && c.actif === 'oui';
-          return html`<button class="pastille ${verrou ? 'verrou' : ''}" aria-pressed="${c.actif === 'oui'}" ${verrou ? 'aria-disabled="true"' : ouvert ? '' : 'disabled'} data-act="${verrou ? '' : 'concerne'}" data-lot="${l.id}" data-membre="${c.membre_id}" title="${verrou ? 'Acheteur : partage toujours le bénéfice de son lot' : c.actif === 'oui' ? 'Touche une part du bénéfice' : 'Pas de part'}">${pseudo(c.membre_id)}${Number(c.parts) !== 1 && c.actif === 'oui' ? ` ×${c.parts}` : ''}${verrou ? ' (acheteur)' : ''}</button>`;
+          return html`<button class="pastille ${verrou ? 'verrou' : ''}" aria-pressed="${c.actif === 'oui'}" ${verrou ? html`aria-disabled="true"` : ouvert ? '' : 'disabled'} data-act="${verrou ? '' : 'concerne'}" data-lot="${l.id}" data-membre="${c.membre_id}" title="${verrou ? 'Acheteur : partage toujours le bénéfice de son lot' : c.actif === 'oui' ? 'Touche une part du bénéfice' : 'Pas de part'}">${pseudo(c.membre_id)}${Number(c.parts) !== 1 && c.actif === 'oui' ? ` ×${c.parts}` : ''}${verrou ? ' (acheteur)' : ''}</button>`;
         })}
-        ${ouvert ? html`<button class="discret" data-act="regle" data-lot="${l.id}">Règle de partage</button>` : ''}
       </div>
     </div>`;
   });
@@ -338,12 +375,12 @@ function vueLots(s, modifiable) {
 function vueReportes(s, gestion) {
   const rep = E().lots.filter(l => l.etat === 'reporte');
   if (!rep.length || s.etat !== 'ouverte') return '';
-  return html`<section class="bloc" id="reportes"><h2><span>Stock reporté${bulle('Stock reporté', AIDE.reporte)}</span> <small>vendable dans cette soirée</small></h2><ul class="liste">${rep.map(l => {
+  return html`<section class="bloc" id="reportes"><h2><span>Stock reporté${bulle('Stock reporté', AIDE.reporte)}</span> <small>${rep.length}</small></h2><ul class="liste">${rep.map(l => {
     const origine = soiree(l.soiree_id);
     const c = (origine && origine.decompte.lots[l.id]) || { stock: 0, cout_moyen: 0 };
     const m = marchandise(l.marchandise_id);
     return html`<li data-id="r-${l.id}"><span>${m.nom} · <b>${nq.format(c.stock)} ${m.unite}</b><br><span class="meta">Coût ${nf.format(c.cout_moyen)} aUEC/${m.unite}, soit ${nf.format(c.stock * c.cout_moyen)} aUEC · gardé par ${pseudo(l.garde_par)}, depuis ${origine ? origine.nom : '?'}</span></span>
-      ${gestion ? html`<button data-act="ramener" data-lot="${l.id}">Ramener dans cette soirée</button>` : ''}</li>`;
+      ${gestion ? html`<button data-act="ramener" data-lot="${l.id}" aria-label="Ramener ${m.nom} dans cette soirée">Ramener<span class="long"> dans cette soirée</span></button>` : ''}</li>`;
   })}</ul></section>`;
 }
 
@@ -371,9 +408,9 @@ function vueMouvement(m, s) {
   const peutAnnuler = m.etat === 'actif' && (rang() >= 2 || (m.saisi_par === moi().id && s.etat === 'ouverte'));
   const nomType = m.type === 'report' ? 'Report' : TYPES[m.type].nom;
   const corrigee = m.version_de ? ' · corrigée' : '';
-  return html`<li data-id="${m.id}"><span class="${m.etat === 'annule' ? 'annule' : ''}">
-      <b>${nomType}</b> ${nq.format(Number(m.quantite))} ${ma.unite} ${ma.nom}${Number(m.montant_total) ? html` · ${aUEC(Number(m.montant_total))}` : ''}
-      <br><span class="meta">${pseudo(m.membre_id)}${m.lieu ? `, ${m.lieu}` : ''}${m.cause ? `, ${m.cause}` : ''} · ${dateCourte(m.saisi_le)}${corrigee}${m.etat === 'annule' ? ' · annulée' : ''}</span>
+  return html`<li data-id="${m.id}"><span class="corps ${m.etat === 'annule' ? 'annule' : ''}">
+      <span class="l1"><span><b>${nomType}</b> ${nq.format(Number(m.quantite))} ${ma.unite} ${ma.nom}</span>${Number(m.montant_total) ? aUEC(Number(m.montant_total)) : ''}</span>
+      <span class="meta">${pseudo(m.membre_id)}${m.lieu ? `, ${m.lieu}` : ''}${m.cause ? `, ${m.cause}` : ''} · ${dateCourte(m.saisi_le)}${corrigee}${m.etat === 'annule' ? ' · annulée' : ''}</span>
     </span>${peutAnnuler ? html`<span class="actions">${peutCorriger(m, s) ? html`<button class="discret" data-act="corriger" data-mvt="${m.id}">Corriger</button>` : ''}<button class="discret" data-act="annuler" data-mvt="${m.id}">Annuler</button></span>` : ''}</li>`;
 }
 
@@ -392,8 +429,8 @@ function vueSolde() {
         <button class="discret" data-act="deconnexion" style="margin-top:8px">Se déconnecter</button>
       </section>
     </div><div>
-      ${rang() >= 2 ? html`<section class="bloc"><h2>Soldes de tous</h2><table><thead><tr><th>Membre</th><th class="n">Solde</th></tr></thead><tbody>
-        ${Object.entries(E().soldes).filter(([, v]) => v).sort((a, b) => b[1] - a[1]).map(([id, v]) => html`<tr><td>${pseudo(id)}</td><td class="n">${aUEC(v, true)}</td></tr>`)}
+      ${rang() >= 2 ? html`<section class="bloc"><h2>Soldes de tous</h2><table class="empile"><thead><tr><th>Membre</th><th class="n">Solde</th></tr></thead><tbody>
+        ${Object.entries(E().soldes).filter(([, v]) => v).sort((a, b) => b[1] - a[1]).map(([id, v]) => html`<tr><td data-label="Membre">${pseudo(id)}</td><td class="n" data-label="Solde">${aUEC(v, true)}</td></tr>`)}
       </tbody></table></section>` : ''}
     </div></div>`;
 }
@@ -408,12 +445,12 @@ function vueHistorique() {
   const closes = E().soirees.filter(s => s.etat === 'cloturee').slice().reverse();
   const admin = rang() >= 3;
   return html`<div class="entete"><div><h1>Historique</h1><p>Les soirées clôturées. Clique sur une soirée pour revoir son décompte.${admin ? ' Une soirée entièrement réglée peut être purgée pour alléger l’app.' : ''}</p></div></div>
-    <section class="bloc">${closes.length ? html`<div class="defile"><table><thead><tr><th>Soirée</th><th>Clôturée le</th><th class="n">Bénéfice</th><th class="n">Reste à virer</th>${admin ? html`<th class="n"><span class="sr">Actions</span></th>` : ''}</tr></thead><tbody>
+    <section class="bloc">${closes.length ? html`<div class="defile"><table class="empile"><thead><tr><th>Soirée</th><th>Clôturée le</th><th class="n">Bénéfice</th><th class="n">Reste à virer</th>${admin ? html`<th class="n"><span class="sr">Actions</span></th>` : ''}</tr></thead><tbody>
       ${closes.map(s => {
         const reste = s.decompte.virements.reduce((a, v) => a + v.montant, 0);
-        return html`<tr data-id="h-${s.id}"><td><a href="#/soiree/${s.id}">${s.nom}</a></td><td>${dateCourte(s.cloturee_le)}</td><td class="n">${aUEC(s.decompte.resultat, true)}</td>
-          <td class="n">${reste ? html`<span class="badge alerte">Reste à régler : ${nf.format(reste)} aUEC</span>` : html`<span class="badge">Réglé</span>`}</td>
-          ${admin ? html`<td class="n">${purgeable(s) ? html`<button class="discret danger" data-act="purger" data-soiree="${s.id}">Purger</button>` : ''}</td>` : ''}</tr>`;
+        return html`<tr data-id="h-${s.id}"><td class="titre-carte"><a href="#/soiree/${s.id}">${s.nom}</a></td><td data-label="Clôturée le">${dateCourte(s.cloturee_le)}</td><td class="n" data-label="Bénéfice">${aUEC(s.decompte.resultat, true)}</td>
+          <td class="n" data-label="Reste à virer">${reste ? html`<span class="badge alerte">Reste à régler : ${nf.format(reste)} aUEC</span>` : html`<span class="badge">Réglé</span>`}</td>
+          ${admin ? html`<td class="n fin-carte">${purgeable(s) ? html`<button class="discret danger" data-act="purger" data-soiree="${s.id}">Purger</button>` : ''}</td>` : ''}</tr>`;
       })}
     </tbody></table></div>` : html`<p class="vide"><strong>Aucune soirée clôturée.</strong>Une soirée apparaît ici une fois clôturée.</p>`}</section>`;
 }
@@ -451,11 +488,17 @@ function phraseJournal(j) {
     default: return '';
   }
 }
+const jourLong = t => new Date(t).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+const heure = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 function vueJournal() {
   const lignes = E().journal.slice().reverse();
   return html`<div class="entete"><div><h1>Journal</h1><p>${rang() >= 2 ? 'Toutes les actions, les plus récentes en premier.' : 'Tes actions, les plus récentes en premier.'}</p></div></div>
-    <section class="bloc">${lignes.length ? html`<div class="defile"><table><thead><tr><th>Quand</th><th>Qui</th><th>Action</th><th>Détail</th></tr></thead><tbody>
-      ${lignes.map(j => html`<tr><td>${dateCourte(j.horodatage)}</td><td>${pseudo(j.membre_id)}</td><td>${ACTIONS_JOURNAL[j.action] || j.action}</td><td class="meta">${phraseJournal(j)}</td></tr>`)}
+    <section class="bloc">${lignes.length ? html`<div class="defile"><table class="empile journal"><thead><tr><th>Heure</th><th>Qui</th><th>Action</th><th>Détail</th></tr></thead><tbody>
+      ${lignes.map((j, i) => {
+        const jour = jourLong(j.horodatage);
+        const nouveauJour = i === 0 || jourLong(lignes[i - 1].horodatage) !== jour;
+        return html`${nouveauJour ? html`<tr class="jour"><th colspan="4" scope="colgroup">${jour}</th></tr>` : ''}<tr><td class="heure">${heure(j.horodatage)}</td><td class="qui">${pseudo(j.membre_id)}</td><td class="quoi">${ACTIONS_JOURNAL[j.action] || j.action}</td><td class="meta detail">${phraseJournal(j)}</td></tr>`;
+      })}
     </tbody></table></div>` : html`<p class="vide">Aucune action enregistrée.</p>`}</section>`;
 }
 
@@ -471,18 +514,19 @@ function vueGestion() {
       <p class="meta" style="margin-bottom:8px">Les membres du serveur Discord DAWNFALL entrent sans validation. Les autres demandes arrivent ici.</p>
       ${attente.length ? html`<ul class="liste">${attente.map(m => html`<li data-id="${m.id}"><span>${m.pseudo}<br><span class="meta">Hors serveur Discord</span></span><span class="actions"><button class="principal" data-act="valider" data-membre="${m.id}">Valider</button><button data-act="refuser" data-membre="${m.id}">Refuser</button></span></li>`)}</ul>` : html`<p class="vide">Aucune demande en attente.</p>`}
     </section>
-    <section class="bloc"><h2>Tous les membres <small>${autres.length}</small></h2><div class="defile"><table><thead><tr><th>Pseudo</th><th>Statut</th><th>Accès</th>${admin ? html`<th class="n">Actions</th>` : ''}</tr></thead><tbody>
-      ${autres.map(m => html`<tr><td>${m.pseudo}</td><td>${admin && !m.fondateur ? html`<select data-change="statut" data-membre="${m.id}" aria-label="Statut de ${m.pseudo}">${Object.keys(RANG).map(st => html`<option value="${st}" ${st === m.statut ? 'selected' : ''}>${LIBELLE_STATUT[st]}</option>`)}</select>` : statutBouton(m)}</td>
-        <td>${{ valide: 'Actif', refuse: 'Refusé', retire: 'Retiré' }[m.etat_acces]}</td>
-        ${admin ? html`<td class="n">${m.fondateur ? '' : m.etat_acces === 'valide' ? html`<button class="discret danger" data-act="retirerAcces" data-membre="${m.id}">Retirer l’accès</button>` : html`<button data-act="retablir" data-membre="${m.id}">Rétablir</button>`}</td>` : ''}</tr>`)}
+    <section class="bloc"><h2>Tous les membres <small>${autres.length}</small></h2><div class="defile"><table class="empile"><thead><tr><th>Pseudo</th><th>Statut</th><th>Accès</th>${admin ? html`<th class="n">Actions</th>` : ''}</tr></thead><tbody>
+      ${autres.map(m => html`<tr><td class="titre-carte">${m.pseudo}</td><td data-label="Statut">${admin && !m.fondateur ? html`<select data-change="statut" data-membre="${m.id}" aria-label="Statut de ${m.pseudo}">${Object.keys(RANG).map(st => html`<option value="${st}" ${st === m.statut ? 'selected' : ''}>${LIBELLE_STATUT[st]}</option>`)}</select>` : statutBouton(m)}</td>
+        <td data-label="Accès">${{ valide: 'Actif', refuse: 'Refusé', retire: 'Retiré' }[m.etat_acces]}</td>
+        ${admin ? html`<td class="n fin-carte">${m.fondateur ? '' : m.etat_acces === 'valide' ? html`<button class="discret danger" data-act="retirerAcces" data-membre="${m.id}">Retirer l’accès</button>` : html`<button data-act="retablir" data-membre="${m.id}">Rétablir</button>`}</td>` : ''}</tr>`)}
     </tbody></table></div></section>
     <section class="bloc" id="marchandises"><h2>Marchandises <small>${E().marchandises.length}</small></h2>
       <p class="meta" style="margin-bottom:8px">Renomme une marchandise mal écrite, ou fusionne deux doublons. Les autres noms (anglais, fautes courantes) sont reconnus à la saisie.</p>
-      ${E().marchandises.length ? html`<div class="defile"><table><thead><tr><th>Nom</th><th>Autres noms</th><th>Unité</th><th class="n">Lots</th><th class="n">Actions</th></tr></thead><tbody>
-        ${E().marchandises.slice().sort((a, b) => a.nom.localeCompare(b.nom, 'fr')).map(m => html`<tr><td>${m.nom}</td><td class="meta">${m.alias || ''}</td><td>${m.unite}</td><td class="n">${lotsParMarch(m.id)}</td>
-          <td class="n"><span class="actions" style="justify-content:flex-end"><button class="discret" data-act="renommerMarch" data-march="${m.id}">Renommer</button><button class="discret" data-act="fusionnerMarch" data-march="${m.id}">Fusionner</button></span></td></tr>`)}
+      ${E().marchandises.length ? html`<div class="defile"><table class="empile"><thead><tr><th>Nom</th><th>Autres noms</th><th>Unité</th><th class="n">Lots</th><th class="n">Actions</th></tr></thead><tbody>
+        ${E().marchandises.slice().sort((a, b) => a.nom.localeCompare(b.nom, 'fr')).map(m => html`<tr><td class="titre-carte">${m.nom}</td><td class="meta" data-label="Autres noms">${m.alias || '—'}</td><td data-label="Unité">${m.unite}</td><td class="n" data-label="Lots">${lotsParMarch(m.id)}</td>
+          <td class="n fin-carte"><span class="actions" style="justify-content:flex-end"><button class="discret" data-act="renommerMarch" data-march="${m.id}">Renommer</button><button class="discret" data-act="fusionnerMarch" data-march="${m.id}">Fusionner</button></span></td></tr>`)}
       </tbody></table></div>` : html`<p class="vide">Aucune marchandise. Elles s’ajoutent à la première saisie.</p>`}
-    </section>`;
+    </section>
+    ${vueMesures()}`;
 }
 
 // ---------- Fenêtres ----------
@@ -549,7 +593,7 @@ function fenetreSaisie(type, mvt, valeurs) {
         <p class="aide" id="a-marc" aria-live="polite"></p>
         <div id="z-unite" hidden style="margin-top:8px"><label for="f-unite">Unité de cette nouvelle marchandise (ne changera plus)</label><select id="f-unite" name="unite"><option>SCU</option><option>unités</option><option>boîtes</option></select></div>
       </div>`}
-    <div class="champ"><label for="f-qte">Quantité</label><input id="f-qte" name="quantite" inputmode="decimal" required placeholder="ex. 120" value="${v.quantite || ''}"></div>
+    <div class="champ"><label for="f-qte" id="l-qte">Quantité</label><input id="f-qte" name="quantite" inputmode="decimal" required placeholder="ex. 120" value="${v.quantite || ''}"></div>
     ${avecPrix ? html`<div class="champ"><div class="prix-tete"><label for="f-prix" id="l-prix">Prix total</label><span class="bascule" role="group" aria-label="Le prix saisi est"><button type="button" aria-pressed="true" data-prix="total">Total</button><button type="button" aria-pressed="false" data-prix="unitaire">Par unité</button></span></div>
         <div class="suffixe-wrap"><input id="f-prix" name="prix" inputmode="decimal" required placeholder="ex. 1.7M ou 250k" value="${Number(v.prix) ? v.prix : ''}" aria-describedby="s-prix a-prix"><span class="suffixe" id="s-prix">aUEC au total</span></div>
         <p class="aide" id="a-prix" aria-live="polite"></p></div>` : ''}
@@ -575,6 +619,7 @@ function brancherSaisie(f, type, s) {
     return m ? m.unite : (form.unite ? form.unite.value : 'unité');
   };
   const majPrix = () => {
+    f.querySelector('#l-qte').textContent = `Quantité (${unite()})`;
     const a = f.querySelector('#a-prix'); if (!a) return;
     const total = form.dataset.prix === 'total';
     f.querySelector('#l-prix').textContent = total ? 'Prix total' : `Prix par ${unite()}`;
@@ -626,6 +671,31 @@ async function envoyerSaisie(form) {
     montant = Math.round(form.dataset.prix === 'total' ? p : p * q);
   }
   const d = { client_id: form.dataset.client, soiree_id: s.id, type, quantite: q, montant_total: montant, membre_id: form.membre_id.value, lieu: form.lieu.value, cause: form.cause ? form.cause.value : '' };
+  if (!form.dataset.mvt) {
+    // Nouvelle saisie : elle s'affiche tout de suite, marquée « envoi », et part en arrière-plan.
+    const a = { d, etat: 'envoi', tentatives: 0, valeurs: { quantite: q, prix: montant, membre_id: d.membre_id, lieu: d.lieu, cause: d.cause } };
+    if (form.lot_id) {
+      const v = form.lot_id.value;
+      a.valeurs.lot_id = v;
+      if (v.startsWith('reporte:')) a.reporte = v.slice(8); else d.lot_id = v;
+      const l = E().lots.find(x => x.id === v.replace('reporte:', ''));
+      a.march = l ? marchandise(l.marchandise_id) : { nom: '?', unite: '' };
+    } else {
+      const nom = form.marchandise.value.trim();
+      if (!nom) return refuser(form.marchandise, 'Choisis ou tape une marchandise.');
+      a.valeurs.marchandise = nom;
+      const existe = trouverMarchandise(nom);
+      const cat = !existe && trouverCatalogue(nom);
+      if (existe) d.marchandise_id = existe.id;
+      else a.nouvelle = cat ? { nom: cat.nom, alias: cat.alias, unite: form.unite.value } : { nom, unite: form.unite.value };
+      a.march = existe || { nom: a.nouvelle.nom, unite: a.nouvelle.unite };
+    }
+    S.attente.push(a);
+    fermer();
+    rendre();
+    envoyerAttente(a);
+    return;
+  }
   const bouton = form.querySelector('button.principal');
   bouton.disabled = true;
   try {
@@ -650,12 +720,50 @@ async function envoyerSaisie(form) {
   }
 }
 
+const messageOk = type => `${TYPES[type].nom} enregistré${type === 'vente' || type === 'perte' ? 'e' : ''}`;
+async function envoyerAttente(a) {
+  if (a.etat === 'envoi' && a.tentatives > 0) return; // déjà en route
+  a.etat = 'envoi'; a.tentatives++;
+  rendre();
+  try {
+    // Après un échec réseau, la réponse a pu se perdre alors que le serveur a bien enregistré : on relit l'état d'abord.
+    if (a.tentatives > 1) { S.etat = await api('etat'); }
+    const d = { ...a.d };
+    if (a.reporte) {
+      const deja = E().lots.find(l => l.lot_origine_id === a.reporte && l.soiree_id === d.soiree_id);
+      d.lot_id = deja ? deja.id : (await agir('reprendreLot', { lot_id: a.reporte, soiree_id: d.soiree_id }, '', { silencieux: true })).lot_id;
+    }
+    if (a.nouvelle) {
+      const m = trouverMarchandise(a.nouvelle.nom);
+      d.marchandise_id = m ? m.id : (await agir('ajouterMarchandise', a.nouvelle, '', { silencieux: true })).marchandise_id;
+    }
+    await agir('saisir', d, '', { silencieux: true });
+    S.attente = S.attente.filter(x => x !== a);
+    rendre();
+    toast(messageOk(d.type), 'ok');
+  } catch (e) {
+    a.etat = 'echec'; a.erreur = e.message;
+    rendre();
+    const boutons = [{ texte: 'Réessayer', f: () => envoyerAttente(a) }];
+    // « Modifier » rouvre la fenêtre. Pas après une coupure réseau : la saisie a peut-être été enregistrée.
+    if (!e.reseau) boutons.push({ texte: 'Modifier', f: () => { S.attente = S.attente.filter(x => x !== a); rendre(); fenetreSaisie(a.d.type, null, a.valeurs); } });
+    boutons.push({ texte: 'Abandonner', f: () => { S.attente = S.attente.filter(x => x !== a); rendre(); } });
+    toast(`${TYPES[a.d.type].nom} non enregistrée : ${e.message}`, 'echec', boutons);
+  }
+}
+window.addEventListener('beforeunload', e => { if (S.attente.length) e.preventDefault(); });
+
 function fenetreCloture() {
   const s = soiree(S.soireeId);
   const restants = lotsDe(s.id).filter(l => (s.decompte.lots[l.id] || {}).stock > 1e-9 && l.etat === 'ouvert');
   const qui = presents(s.id).map(p => p.membre_id);
   ouvrirFenetre(html`<form data-form="cloture"><h2>Clôturer « ${s.nom} »</h2>
     <p>Après la clôture, seuls les Trésoriers et Admins peuvent encore saisir ou rouvrir la soirée. Les virements restent à régler.</p>
+    ${restants.length > 1 ? html`<fieldset class="bloc tous" style="margin-top:16px"><legend>Même choix pour tous les lots</legend>
+      <div class="actions"><button type="button" data-tous="report">Tout reporter</button><button type="button" data-tous="perte">Tout compter perdu</button></div>
+      <div class="ligne-2" style="margin-top:8px"><div class="champ"><label for="g-tous">Gardé en soute par</label><select id="g-tous" data-tous-garde>${qui.map(id => html`<option value="${id}">${pseudo(id)}</option>`)}</select></div>
+      <div class="champ"><label for="b-tous">Le bénéfice ira à</label><select id="b-tous" data-tous-benef><option value="achat">Ceux de cette soirée</option><option value="vente">Ceux de la soirée de vente</option></select></div></div>
+      <p class="aide">Change tous les lots d’un coup. Tu peux ensuite ajuster un lot à la main.</p></fieldset>` : ''}
     ${restants.map(l => html`<fieldset class="bloc" style="margin-top:16px"><legend>${marchandise(l.marchandise_id).nom} : ${nq.format(s.decompte.lots[l.id].stock)} ${marchandise(l.marchandise_id).unite} invendus</legend>
       <label class="case"><input type="radio" name="choix-${l.id}" value="report" required checked> Reporter à une prochaine soirée</label>
       <div class="cloture-lot" style="margin:8px 0 0 30px">
@@ -669,7 +777,12 @@ function fenetreCloture() {
     <p class="erreur" id="e-cloture" role="alert"></p>
     <div class="pied"><button type="button" class="discret" data-act="fermer">Ne pas clôturer</button><button class="principal">Clôturer la soirée</button></div>
   </form>`);
-  $fen.querySelector('form').dataset.lots = restants.map(l => l.id).join(',');
+  const form = $fen.querySelector('form');
+  form.dataset.lots = restants.map(l => l.id).join(',');
+  const tous = (nom, valeur) => restants.forEach(l => { const c = form[nom + l.id]; if (c instanceof RadioNodeList) c.value = valeur; else if (c) c.value = valeur; });
+  form.querySelectorAll('[data-tous]').forEach(b => b.addEventListener('click', () => tous('choix-', b.dataset.tous)));
+  form.querySelector('[data-tous-garde]')?.addEventListener('change', e => { tous('garde-', e.target.value); tous('choix-', 'report'); });
+  form.querySelector('[data-tous-benef]')?.addEventListener('change', e => { tous('benef-', e.target.value); tous('choix-', 'report'); });
 }
 
 function fenetreRegle(lotId) {
@@ -792,16 +905,54 @@ function recap() {
   navigator.clipboard.writeText(lignes.join('\n')).then(() => toast('Récap copié, colle-le dans Discord', 'ok'), () => toast('Copie impossible sur cet appareil', 'echec'));
 }
 
+const copierTexte = (texte, ok) => navigator.clipboard.writeText(texte).then(() => toast(ok, 'ok'), () => toast('Copie impossible sur cet appareil', 'echec'));
+
+// ---------- Temps de réponse (point 44) ----------
+
+const NOM_APPEL = { etat: 'Rafraîchir', saisir: 'Saisie', corriger: 'Correction', annuler: 'Annulation', marquerRegle: 'Virement réglé' };
+function statsMesures() {
+  const parAction = {};
+  for (const m of lireMesures().filter(x => x.ms != null)) (parAction[m.action] = parAction[m.action] || []).push(m);
+  const rang = (l, p) => l[Math.min(l.length - 1, Math.floor(p * l.length))];
+  return Object.entries(parAction).map(([action, l]) => {
+    const ms = l.map(x => x.ms).sort((a, b) => a - b);
+    const serveur = l.map(x => x.serveur && x.serveur.total).filter(x => x != null).sort((a, b) => a - b);
+    return { action, n: l.length, mediane: rang(ms, 0.5), p90: rang(ms, 0.9), max: ms[ms.length - 1], ko: Math.round(l.reduce((a, x) => a + (x.ko || 0), 0) / l.length), echecs: l.filter(x => !x.ok).length, serveur: serveur.length ? rang(serveur, 0.5) : null };
+  }).sort((a, b) => b.n - a.n);
+}
+const sec = ms => `${(ms / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} s`;
+function texteMesures() {
+  const l = statsMesures();
+  return ['Temps de réponse DAWNFALL Compta (' + lireMesures().length + ' appels, ' + (navigator.userAgent.includes('Mobile') ? 'téléphone' : 'PC') + ')',
+    ...l.map(x => `${x.action} : ${x.n} appels, médiane ${x.mediane} ms, 90 % sous ${x.p90} ms, max ${x.max} ms, ${x.ko} Ko${x.serveur != null ? `, script ${x.serveur} ms` : ''}${x.echecs ? `, ${x.echecs} échecs` : ''}`)].join('\n');
+}
+function vueMesures() {
+  const l = statsMesures();
+  return html`<section class="bloc" id="mesures"><h2><span>Temps de réponse</span> <small>${lireMesures().length}</small></h2>
+    <p class="meta" style="margin-bottom:8px">Mesuré sur cet appareil, à chaque échange avec le serveur (les 200 derniers). Utilise l’app une soirée, puis copie les mesures pour Claude : elles diront quoi accélérer.</p>
+    ${l.length ? html`<div class="defile"><table class="empile"><thead><tr><th>Action</th><th class="n">Appels</th><th class="n">Temps habituel</th><th class="n">9 fois sur 10 sous</th><th class="n">Pire</th><th class="n">Poids</th></tr></thead><tbody>
+      ${l.map(x => html`<tr><td data-label="Action">${NOM_APPEL[x.action] || x.action}</td><td class="n" data-label="Appels">${x.n}${x.echecs ? ` (${x.echecs} échecs)` : ''}</td><td class="n" data-label="Temps habituel">${sec(x.mediane)}</td><td class="n" data-label="9 fois sur 10 sous">${sec(x.p90)}</td><td class="n" data-label="Pire">${sec(x.max)}</td><td class="n" data-label="Poids">${x.ko} Ko</td></tr>`)}
+    </tbody></table></div>
+    <div class="actions" style="margin-top:12px"><button data-act="copierMesures">Copier les mesures</button><button class="discret" data-act="effacerMesures">Effacer les mesures</button></div>`
+    : html`<p class="vide">Pas encore de mesure sur cet appareil.</p>`}
+  </section>`;
+}
+
 // ---------- Notifications ----------
 
-function toast(texte, genre = '', reessayer = null, remplace = null) {
+// boutons : liste de { texte, f }. Un message avec boutons reste plus longtemps.
+function toast(texte, genre = '', boutons = null, remplace = null) {
   const zone = document.getElementById('toasts');
   const t = document.createElement('div');
   t.className = 'toast ' + genre;
   const span = document.createElement('span'); span.textContent = texte; t.append(span);
-  if (reessayer) { const b = document.createElement('button'); b.textContent = 'Réessayer'; b.onclick = () => { t.remove(); reessayer(); }; t.append(b); }
+  if (boutons && boutons.length) {
+    const z = document.createElement('span'); z.className = 'toast-actions';
+    for (const x of boutons) { const b = document.createElement('button'); b.textContent = x.texte; b.onclick = () => { t.remove(); x.f(); }; z.append(b); }
+    t.append(z);
+  }
   zone.replaceChildren(t); // un seul message à la fois
-  if (genre) setTimeout(() => t.remove(), genre === 'echec' ? 8000 : 2500);
+  if (genre) setTimeout(() => t.remove(), boutons && boutons.length ? 15000 : genre === 'echec' ? 8000 : 2500);
   return t;
 }
 
@@ -824,6 +975,10 @@ const actions = {
   ramener: b => agir('reprendreLot', { lot_id: b.dataset.lot, soiree_id: S.soireeId }, 'Stock reporté ramené dans la soirée'),
   purger: b => { const s = soiree(b.dataset.soiree); confirmer({ titre: `Purger « ${s.nom} » ?`, texte: 'La soirée et ses saisies sont effacées de l’app. Les soldes ne changent pas, car tout est réglé. Le journal garde une trace. L’historique des versions du Sheet permet de revenir en arrière.', bouton: 'Purger la soirée', danger: true }, () => agir('purgerSoiree', { soiree_id: s.id }, 'Soirée purgée')); },
   filtre: b => { S.filtre = b.dataset.filtre; majSaisies(); },
+  plusSaisies: () => { S.nbSaisies += 20; majSaisies(); },
+  renvoyer: b => { const a = S.attente.find(x => x.d.client_id === b.dataset.client); if (a) envoyerAttente(a); },
+  copierMesures: () => copierTexte(texteMesures(), 'Mesures copiées. Colle-les dans la conversation avec Claude.'),
+  effacerMesures: () => { localStorage.removeItem('mesures'); rendre(); toast('Mesures effacées', 'ok'); },
   renommerMarch: b => { const m = E().marchandises.find(x => x.id === b.dataset.march); fenetreTexte({ form: 'renommerMarch', titre: `Renommer « ${m.nom} »`, label: 'Nom', valeur: m.nom, max: 60, bouton: 'Renommer', extra: html`<div class="champ"><label for="f-alias">Autres noms, séparés par des virgules (facultatif)</label><input id="f-alias" name="alias" maxlength="200" value="${m.alias || ''}"><p class="aide">Exemple : Fer, Iron. Ils sont reconnus à la saisie.</p></div>` }); S.marchId = m.id; },
   fusionnerMarch: b => fenetreFusion(b.dataset.march),
   visite: lancerVisite,
