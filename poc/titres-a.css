@@ -1,0 +1,9 @@
+/* A. Bandeau teinté + filet orange à gauche */
+.bloc { padding-top: 0; }
+.bloc > h2 {
+  margin: 0 -16px 14px; padding: 12px 16px 11px 13px;
+  background: linear-gradient(180deg, #232A34, #1D232B);
+  border-left: 3px solid var(--orange); border-bottom: 1px solid var(--bord);
+  border-radius: var(--r) var(--r) 0 0;
+}
+#saisies > h2, #lots > h2, #reportes > h2 { top: 0; }
