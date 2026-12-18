@@ -19,6 +19,17 @@ Modifs demandées par Alex, à faire par lot. Les plus récentes en bas.
 13. **Vignettes explicatives (claires !)** sur les principaux éléments : boutons Achat/Vente/Perte/Butin, règle de partage, lots, virements, statuts. (18/12)
 14. **Visite guidée** au premier lancement, relançable depuis un menu. (18/12)
 
+## Propositions de Claude (revue des écrans du 18/12, à valider par Alex)
+
+15. **Bug d'affichage confirmé** : le bouton "Annuler la saisie" a un texte rouge sur fond orange, illisible. Lié au point 10.
+16. **Menu sur téléphone** : "Journal" est coupé et "Membres" est caché hors de l'écran. Mettre une barre d'onglets en bas de l'écran.
+17. **Fenêtre de clôture** : le choix "Le bénéfice de sa vente ira à…" est tronqué ("Les participants de ce…"). Mettre un texte court ou les options l'une sous l'autre.
+18. **Pastilles des lots** : rien ne dit que les pastilles orange désignent ceux qui partagent le bénéfice. Ajouter un libellé "Partagent le bénéfice :". Lié au point 13.
+19. **Journal lisible** : remplacer "type : vente, lot : L00000012, montant : 55000" par "Vente de 10 SCU d'Atlasium pour 55 000 aUEC". Préciser aussi quelle saisie a été annulée.
+20. **Bouton Corriger** : il n'existe que "Annuler". Pour corriger un prix, il faut annuler puis ressaisir. Ajouter "Corriger", qui préremplit le formulaire.
+21. **Logo** : il est chargé depuis le site dawnfall-sc.fr. Si le site change d'adresse, le logo disparaît. Le copier dans l'app.
+22. **Messages de confirmation** : ils s'empilent au milieu, en bas, et masquent le contenu. Les placer dans un coin, et en garder un seul à la fois.
+
 ## Fait
 
 (rien pour l'instant)

@@ -77,6 +77,26 @@ function preparer() {
     await page.waitForTimeout(350);
     await page.screenshot({ path: `${SORTIE}/${nom}-5-regle.png` });
     await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+    const btnAnnuler = await page.$('[data-act="annuler"]');
+    if (btnAnnuler) {
+      await btnAnnuler.click(); await page.waitForTimeout(300);
+      await page.screenshot({ path: `${SORTIE}/${nom}-4b-annuler.png` });
+      const ok = await page.$('dialog[open] button.principal, dialog[open] button.danger');
+      if (ok) { await ok.click(); await page.waitForTimeout(400); }
+      await page.screenshot({ path: `${SORTIE}/${nom}-4c-apres-annulation.png`, fullPage: true });
+      await page.keyboard.press('Escape');
+    }
+    await page.click('[data-act="cloturer"]').catch(() => {});
+    await page.waitForTimeout(350);
+    await page.screenshot({ path: `${SORTIE}/${nom}-5b-cloture.png` });
+    await page.keyboard.press('Escape');
+    await page.goto(ORIGINE + '#/historique');
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: `${SORTIE}/${nom}-8-historique.png`, fullPage: true });
+    await page.goto(ORIGINE + '#/journal');
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: `${SORTIE}/${nom}-9-journal.png`, fullPage: true });
     await page.goto(ORIGINE + '#/solde');
     await page.waitForTimeout(200);
     await page.screenshot({ path: `${SORTIE}/${nom}-6-solde.png`, fullPage: true });
