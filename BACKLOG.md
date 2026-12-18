@@ -16,7 +16,7 @@ Modifs demandées par Alex, à faire par lot. Les plus récentes en bas.
 8. **Un acheteur ne peut pas être décoché du partage de son lot.** Décidé le 18/12 : on garde 1 lot = 1 marchandise par soirée. (18/12)
 9. **Sheet lisible** : à côté de chaque `marchandise_id`, une colonne avec le nom de la marchandise ; à côté de chaque identifiant de membre, son pseudo. Colonnes remplies par le script, en lecture seule. (18/12)
 10. **Annulations illisibles** : orange sur orange. Changer la couleur des saisies annulées. (18/12)
-11. **Choix Total / Unité** : on ne voit pas lequel est sélectionné. Le rendre beaucoup plus visible. (18/12)
+11. **Choix Total / Unité** : bug corrigé sur la branche V2 (après un clic, aucun choix n'était surligné). Style retenu le 18/12 : unité écrite dans le champ ("aUEC au total" / "aUEC par SCU"), titre qui change, bascule remplie en orange avec coche. POC : poc/prix-1.css et poc/prix-3.css. (18/12)
 12. **Liste des marchandises du jeu, en FR et EN.** Champ marchandise = liste déroulante où l'on choisit ou tape. Taper "Fer" ou "Iron" pointe vers la même marchandise (un seul id). Il faut une liste de référence des marchandises du jeu avec les deux noms : source à trouver (fournie par Alex ou une base communautaire). (18/12)
 13. **Vignettes explicatives (claires !)** sur les principaux éléments : boutons Achat/Vente/Perte/Butin, règle de partage, lots, virements, statuts. (18/12)
 14. **Visite guidée** au premier lancement, relançable depuis un menu. (18/12)
@@ -29,7 +29,7 @@ Modifs demandées par Alex, à faire par lot. Les plus récentes en bas.
 29. **Rappel des dettes restantes** : bandeau à l'ouverture de l'app ("Tu dois encore 75 333 aUEC à Kestrel"), et badge "reste à régler" sur les soirées clôturées concernées, dans l'Historique. Idée d'un testeur, validée par Alex. (18/12)
 30. **Ramener du stock reporté dans la soirée** : un bouton "Ramener dans cette soirée" sur chaque lot de l'encadré Stock reporté. Quand celui qui le garde en soute s'inscrit à une soirée, l'app lui propose de le ramener (sans le faire d'office). Aujourd'hui, le lot ne revient que si on choisit "Vente" puis ce lot. Idée d'un testeur. (18/12)
 31. **Quantité du stock reporté** : afficher la quantité restante (et le coût moyen) dans l'encadré Stock reporté et dans la liste de choix de la vente. Idée d'un testeur. (18/12)
-32. **Donner du volume aux vignettes** : aujourd'hui elles sont plates. Lecture retenue : les 4 grosses touches Achat/Vente/Perte/Butin et les encadrés (Lots, Saisies…). Ombre portée en couches, liseré clair en haut comme un panneau de cockpit éclairé, léger dégradé, et une touche qui "s'enfonce" quand on clique. Garder la lisibilité et le style DAWNFALL. (18/12)
+32. **Donner du volume aux vignettes** : aujourd'hui elles sont plates. Lecture retenue : les 4 grosses touches Achat/Vente/Perte/Butin et les encadrés (Lots, Saisies…). Ombre portée en couches, liseré clair en haut comme un panneau de cockpit éclairé, léger dégradé, et une touche qui "s'enfonce" quand on clique. Garder la lisibilité et le style DAWNFALL. Retenu le 18/12 : style C (rétroéclairé) pour les 4 touches, style A (cockpit) pour les encadrés, voir poc/. Animations : survol (monte, s'éclaire), appui (s'enfonce), relâche, 100 à 150 ms, réduites si l'appareil le demande. (18/12)
 
 ## Propositions de Claude (revue des écrans du 18/12, validées par Alex)
 
