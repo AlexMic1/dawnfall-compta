@@ -53,7 +53,8 @@ Pour plus tard
 
 Vérifié sans défaut : contrastes des textes (scan automatique WCAG AA), focus clavier visible, focus placé dans les fenêtres et fermeture par Échap, aucun débordement de page sur PC.
 
-50. **Titres des encadrés peu distincts du contenu** (Participants, Lots, Stock reporté…) : même couleur, taille proche, pas de bandeau. Piste : bandeau d'en-tête teinté avec filet orange à gauche, titre plus gros et plus gras, compteur à droite ; noms de lots un cran en dessous. POC à montrer avant de coder. (18/12, 1.2)
+50. **Titres des encadrés peu distincts du contenu** (Participants, Lots, Stock reporté…). **Retenu le 18/12 : variante A** (POC `poc/titres-commun.css` + `poc/titres-a.css`, captures dans les fichiers du projet `dawnfall-compta/poc-titres/`) : bandeau d'en-tête un peu plus clair, filet orange à gauche, titre 20 px gras, compteur à droite ; noms de lots un cran en dessous (15 px). (1.2)
+    - **Défilement** : sur PC, Lots, Saisies et Stock reporté ont une hauteur limitée et défilent à l'intérieur, titre collé en haut. Sur téléphone, pas de défilement interne : listes coupées à 10 lignes + "Voir plus" (avec le point 38).
 
 ### Réactivité (demandé par Alex le 18/12 : "c'est bien mais c'est LENT")
 
