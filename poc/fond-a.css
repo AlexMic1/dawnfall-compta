@@ -1,0 +1,4 @@
+/* 1. Filigrane centré : grand emblème gris, fixe, très pâle */
+body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: url(img/logo-dawnfall.png) center 55% / min(70vw, 760px) auto no-repeat;
+  opacity: .05; filter: grayscale(1); }

@@ -1,0 +1,4 @@
+/* 2. Coin bas-droite : emblème coupé par le bord, en couleur sombre */
+body::before { content: ''; position: fixed; right: -12vw; bottom: -10vh; width: min(70vw, 820px); aspect-ratio: 399 / 280; z-index: -1; pointer-events: none;
+  background: url(img/logo-dawnfall.png) center / contain no-repeat;
+  opacity: .09; filter: saturate(.6) brightness(.8); }
