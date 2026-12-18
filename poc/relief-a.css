@@ -1,0 +1,15 @@
+/* A. Cockpit éclairé : relief net, lumière venant du haut */
+.touche {
+  background: linear-gradient(180deg, #222833 0%, #171B22 55%, #12151B 100%);
+  border-color: #3A424D;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.10);
+  filter: drop-shadow(0 1px 0 rgba(0,0,0,.6)) drop-shadow(0 6px 10px rgba(0,0,0,.45));
+  transition: transform var(--m100) var(--ease-out), filter var(--m100) var(--ease-out);
+}
+.touche::before { width: 4px; box-shadow: 0 0 12px var(--accent, var(--orange)); }
+.touche:hover { background: linear-gradient(180deg, #28303C 0%, #1B2028 55%, #14171D 100%); }
+.touche:active { transform: translateY(3px); filter: drop-shadow(0 1px 0 rgba(0,0,0,.6)) drop-shadow(0 2px 3px rgba(0,0,0,.45)); }
+.bloc {
+  background: linear-gradient(180deg, #181D25 0%, #13171D 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 1px 0 rgba(0,0,0,.5), 0 8px 18px rgba(0,0,0,.35);
+}
