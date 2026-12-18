@@ -217,7 +217,14 @@ function soireeAleatoire(base, nMembres) {
       const v2 = vueSoiree(base, sid); const st = {};
       for (const l of lotsSoiree()) if ((v2.lots[l.id] || {}).stock > 1e-9) st[l.id] = alea() < 0.5 ? { choix: 'perte' } : { choix: 'report', garde_par: choisir(presents), benefice: choisir(['achat', 'vente']) };
       jouer(base, 'M1', 'cloturer', { soiree_id: sid, stock: st });
-      if (base.Soirees.find(x => x.id === sid).etat !== 'cloturee') stats.ecarts.push({ sid, msg: 'soirée rouverte non reclôturée : ' + stats.dernierRefus });
+      // Refus normal : la nouvelle clôture crée un résultat sur un lot où plus personne n'est coché. On recoche, puis on reclôture.
+      if (base.Soirees.find(x => x.id === sid).etat !== 'cloturee') {
+        if (!/personne concernée/.test(stats.dernierRefus)) stats.ecarts.push({ sid, msg: 'soirée rouverte non reclôturée : ' + stats.dernierRefus });
+        for (const c of base.Concernes.filter(c => lotsSoiree().some(l => l.id === c.lot_id))) jouer(base, 'M1', 'basculerConcerne', { lot_id: c.lot_id, membre_id: c.membre_id, actif: true, confirme: true });
+        jouer(base, 'M1', 'cloturer', { soiree_id: sid, stock: st });
+        if (base.Soirees.find(x => x.id === sid).etat !== 'cloturee') stats.ecarts.push({ sid, msg: 'reclôture impossible : ' + stats.dernierRefus });
+        compter('reclôture après avoir recoché');
+      }
       controler(base, sid);
     }
   }

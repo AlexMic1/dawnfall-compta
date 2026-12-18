@@ -45,4 +45,8 @@ Modifs demandées par Alex, à faire par lot. Les plus récentes en bas.
 
 ## Fait
 
-(rien pour l'instant)
+- **V2 (PR à fusionner)** : les 33 points ci-dessus, plus le correctif de la simulation. Détail des choix :
+  - 12 : liste de 159 marchandises tirée du wiki communautaire starcitizen.tools. Nom anglais affiché, nom français reconnu à la saisie. Les traductions françaises sont des propositions de Claude, à valider par Alex (fichier `docs/marchandises.js`).
+  - 7 : la connexion garde son jeton de sécurité dans le stockage durable du navigateur. Cause probable du problème vu par Alex sur téléphone (Discord qui rouvre un autre onglet). Non vérifié en réel : à retester sur PC et téléphone en même temps.
+  - 8 : l'acheteur d'un stock reporté « bénéfice à la soirée de vente » n'est pas forcé dans le partage, comme décidé à la clôture.
+  - Navigation : « Membres » devient « Gestion » (membres + marchandises).

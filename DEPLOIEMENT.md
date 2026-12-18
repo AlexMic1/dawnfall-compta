@@ -36,4 +36,9 @@ Connecte-toi en premier : le tout premier compte connecté devient Admin fondate
 
 ## Mettre à jour le script plus tard
 
-Colle les nouveaux fichiers, puis Déployer > Gérer les déploiements > crayon > Version : nouvelle version. L'URL ne change pas.
+1. Ouvre le Sheet, puis Extensions > Apps Script.
+2. Remplace le contenu de `Calcul.gs`, `Domaine.gs` et `Code.gs` par les fichiers du dossier `apps-script/` (Calcul.js, Domaine.js, Code.js).
+3. En haut, choisis la fonction `installer`, puis clique Exécuter. Elle range chaque onglet dans la nouvelle disposition (colonnes lisibles, nouvelles colonnes). Elle ne perd aucune donnée et peut être relancée sans risque.
+4. Déployer > Gérer les déploiements > crayon > Version : nouvelle version > Déployer. L'URL ne change pas.
+
+Pour la V2 : faire ces 4 étapes juste après la fusion de la PR. Entre la fusion et l'étape 4, la page V2 parle à l'ancien script : les nouveaux boutons (corriger, rouvrir, purger…) renvoient une erreur « Action inconnue ». Le reste marche.
