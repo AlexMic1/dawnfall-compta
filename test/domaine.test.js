@@ -171,3 +171,116 @@ test('on ne peut pas retirer la dernière personne concernée d\u2019un lot qui 
   assert.throws(() => jouer(base, 'A', 'regleLot', { lot_id, parts: { A: 0 } }), /acheteur garde/);
   assert.equal(base.Concernes.find(c => c.lot_id === lot_id).actif, 'oui');
 });
+
+// ---- V2 ----
+const achat = (base, qui, s, q = 100, m = 100000) => jouer(base, qui, 'saisir', { client_id: cid(), soiree_id: s, type: 'achat', marchandise_id: 'atl', quantite: q, montant_total: m });
+
+test('V2 : un acheteur reste concerné et garde une part', () => {
+  const base = nouvelleBase();
+  const s = soireeExemple(base);
+  const { lot_id } = achat(base, 'B', s);
+  assert.throws(() => jouer(base, 'A', 'basculerConcerne', { lot_id, membre_id: 'B', actif: false, confirme: true }), /acheteur reste/);
+  jouer(base, 'A', 'basculerConcerne', { lot_id, membre_id: 'C', actif: false, confirme: true });
+  jouer(base, 'A', 'retirerParticipant', { soiree_id: s, membre_id: 'B', redistribuer: true });
+  assert.equal(base.Concernes.find(c => c.lot_id === lot_id && c.membre_id === 'B').actif, 'oui');
+});
+
+test('V2 : un acheteur arrivé après la création du lot devient concerné', () => {
+  const base = nouvelleBase();
+  const s = soireeExemple(base);
+  const { lot_id } = achat(base, 'A', s);
+  jouer(base, 'T', 'participer', { soiree_id: s });
+  achat(base, 'T', s, 10, 10000);
+  assert.equal(base.Concernes.find(c => c.lot_id === lot_id && c.membre_id === 'T').actif, 'oui');
+});
+
+test('V2 : ajouter un participant, avec ou sans les lots existants', () => {
+  const base = nouvelleBase();
+  const s = soireeExemple(base);
+  const { lot_id } = achat(base, 'A', s);
+  assert.throws(() => jouer(base, 'B', 'ajouterParticipant', { soiree_id: s, membre_id: 'X' }), /accès/);
+  jouer(base, 'B', 'ajouterParticipant', { soiree_id: s, membre_id: 'T', sur_lots_existants: true });
+  assert.equal(base.Concernes.find(c => c.lot_id === lot_id && c.membre_id === 'T').actif, 'oui');
+  assert.throws(() => jouer(base, 'B', 'ajouterParticipant', { soiree_id: s, membre_id: 'T' }), /déjà/);
+});
+
+test('V2 : renommer et fusionner des marchandises', () => {
+  const base = nouvelleBase();
+  const s = soireeExemple(base);
+  const { marchandise_id } = jouer(base, 'A', 'ajouterMarchandise', { nom: 'Atlassium', unite: 'SCU' });
+  jouer(base, 'A', 'saisir', { client_id: cid(), soiree_id: s, type: 'achat', marchandise_id, quantite: 5, montant_total: 500 });
+  assert.throws(() => jouer(base, 'B', 'renommerMarchandise', { marchandise_id, nom: 'X' }), /Trésoriers/);
+  assert.throws(() => jouer(base, 'T', 'renommerMarchandise', { marchandise_id, nom: 'atlasium' }), /Fusionne/);
+  jouer(base, 'T', 'fusionnerMarchandises', { source_id: marchandise_id, cible_id: 'atl' });
+  assert.equal(base.Marchandises.length, 1);
+  assert.ok(base.Lots.every(l => l.marchandise_id === 'atl'));
+  assert.match(base.Marchandises[0].alias, /Atlassium/);
+  assert.equal(jouer(base, 'B', 'ajouterMarchandise', { nom: 'atlassium', unite: 'SCU' }).marchandise_id, 'atl');
+});
+
+test('V2 : rouvrir une soirée annule la perte de clôture, puis on reclôture autrement', () => {
+  const base = nouvelleBase();
+  const s = soireeExemple(base);
+  const { lot_id } = achat(base, 'A', s);
+  jouer(base, 'A', 'cloturer', { soiree_id: s, stock: { [lot_id]: { choix: 'perte' } } });
+  assert.throws(() => jouer(base, 'B', 'rouvrirSoiree', { soiree_id: s }), /Trésoriers/);
+  jouer(base, 'T', 'rouvrirSoiree', { soiree_id: s });
+  assert.equal(base.Mouvements.filter(m => m.type === 'perte' && m.etat === 'actif').length, 0);
+  jouer(base, 'A', 'cloturer', { soiree_id: s, stock: { [lot_id]: { choix: 'report', garde_par: 'A', benefice: 'achat' } } });
+  assert.equal(base.Lots.find(l => l.id === lot_id).etat, 'reporte');
+});
+
+test('V2 : rouvrir refusé si le stock reporté a été repris', () => {
+  const base = nouvelleBase();
+  const s = soireeExemple(base);
+  const { lot_id } = achat(base, 'A', s);
+  jouer(base, 'A', 'cloturer', { soiree_id: s, stock: { [lot_id]: { choix: 'report', garde_par: 'A', benefice: 'achat' } } });
+  const s2 = soireeExemple(base);
+  jouer(base, 'A', 'reprendreLot', { lot_id, soiree_id: s2 });
+  assert.throws(() => jouer(base, 'T', 'rouvrirSoiree', { soiree_id: s }), /repris/);
+});
+
+test('V2 : renommer une soirée et annuler un réglé', () => {
+  const base = nouvelleBase();
+  const s = soireeExemple(base);
+  const { lot_id } = achat(base, 'A', s);
+  jouer(base, 'C', 'saisir', { client_id: cid(), soiree_id: s, type: 'vente', lot_id, quantite: 100, montant_total: 160000 });
+  jouer(base, 'B', 'renommerSoiree', { soiree_id: s, nom: 'Run Atlasium' });
+  assert.equal(base.Soirees[0].nom, 'Run Atlasium');
+  const avant = vueSoiree(base, s).virements;
+  const v = avant[0];
+  jouer(base, v.de, 'marquerRegle', { soiree_id: s, de: v.de, a: v.a, montant: v.montant });
+  const rid = base.Virements.at(-1).id;
+  assert.throws(() => jouer(base, 'X' === v.de ? 'A' : (v.de === 'B' ? 'A' : 'B'), 'annulerRegle', { virement_id: rid }), /Trésorier/);
+  jouer(base, v.de, 'annulerRegle', { virement_id: rid });
+  assert.deepEqual(vueSoiree(base, s).virements, avant);
+});
+
+test('V2 : purge seulement si tout est réglé, et le cumul ne bouge pas', () => {
+  const base = nouvelleBase();
+  const s = soireeExemple(base);
+  const { lot_id } = achat(base, 'A', s);
+  jouer(base, 'C', 'saisir', { client_id: cid(), soiree_id: s, type: 'vente', lot_id, quantite: 100, montant_total: 160000 });
+  jouer(base, 'A', 'cloturer', { soiree_id: s });
+  assert.throws(() => jouer(base, 'T', 'purgerSoiree', { soiree_id: s }), /Admins/);
+  assert.throws(() => jouer(base, 'A', 'purgerSoiree', { soiree_id: s }), /virements/);
+  for (const v of vueSoiree(base, s).virements) jouer(base, 'A', 'marquerRegle', { soiree_id: s, de: v.de, a: v.a, montant: v.montant });
+  const solde = id => vue(base, base.Membres[0]).soldes[id] || 0;
+  const cumulAvant = ['A', 'B', 'C'].map(solde);
+  jouer(base, 'A', 'purgerSoiree', { soiree_id: s });
+  assert.equal(base.Soirees.length, 0);
+  assert.equal(base.Mouvements.length, 0);
+  assert.deepEqual(['A', 'B', 'C'].map(solde), cumulAvant);
+});
+
+test('V2 : corriger change le type ou le lot d’une saisie', () => {
+  const base = nouvelleBase();
+  const s = soireeExemple(base);
+  const { lot_id } = achat(base, 'A', s);
+  const m = base.Mouvements.at(-1);
+  jouer(base, 'A', 'corriger', { mouvement_id: m.id, client_id: cid(), type: 'butin', quantite: 100, montant_total: 0 });
+  const actifs = base.Mouvements.filter(x => x.etat === 'actif');
+  assert.equal(actifs.length, 1);
+  assert.equal(actifs[0].type, 'butin');
+  assert.equal(actifs[0].lot_id, lot_id);
+});

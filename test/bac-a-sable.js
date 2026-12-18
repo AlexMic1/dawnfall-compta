@@ -35,7 +35,7 @@ function jouer(base, qui, action, d) {
     return r.resultat;
   } catch (e) {
     if (e.constructor.name !== 'Refus') throw e;
-    stats.refus[e.message] = (stats.refus[e.message] || 0) + 1;
+    stats.refus[e.message] = (stats.refus[e.message] || 0) + 1; stats.dernierRefus = e.message;
     return null;
   }
 }
@@ -98,6 +98,13 @@ function controler(base, sid) {
   if (v.virements.length > Math.max(0, actifs - 1)) ecart(`trop de virements : ${v.virements.length} pour ${actifs} comptes`);
   if (v.virements.some(x => !(x.montant > 0) || !Number.isInteger(x.montant))) ecart('virement nul, négatif ou non entier');
   for (const [lid, l] of Object.entries(v.lots)) if (l.stock < -1e-9) ecart(`stock négatif ${lid}`);
+  // Règle V2 : un acheteur reste toujours concerné par son lot.
+  const achete = (lid, mid) => { const l = base.Lots.find(x => x.id === lid) || {}; const o = base.Lots.find(x => x.id === l.lot_origine_id);
+    return base.Mouvements.some(m => m.lot_id === lid && m.membre_id === mid && m.etat === 'actif' && (m.type === 'achat' || (m.type === 'report' && o && o.regle_benefice === 'achat' && achete(o.id, mid)))); };
+  for (const m of base.Mouvements.filter(m => m.soiree_id === sid && m.etat === 'actif' && ['achat', 'report'].includes(m.type) && achete(m.lot_id, m.membre_id))) {
+    const c = base.Concernes.find(c => c.lot_id === m.lot_id && c.membre_id === m.membre_id);
+    if (!c || c.actif !== 'oui') ecart(`acheteur ${m.membre_id} non concerné par ${m.lot_id}`);
+  }
 }
 
 function soireeAleatoire(base, nMembres) {
@@ -149,7 +156,13 @@ function soireeAleatoire(base, nMembres) {
     } else if (t < 0.91) {
       const mine = base.Mouvements.filter(m => m.soiree_id === sid && m.etat === 'actif' && ['achat', 'vente', 'perte', 'butin'].includes(m.type));
       if (mine.length) { jouer(base, choisir(['M0', 'M1', qui]), 'annuler', { mouvement_id: choisir(mine).id }); compter('annulation'); }
+    } else if (t < 0.93) {
+      const absents = membres.filter(m => !presents.includes(m));
+      if (absents.length) { const m = choisir(absents); if (jouer(base, qui, 'ajouterParticipant', { soiree_id: sid, membre_id: m, sur_lots_existants: alea() < 0.5 })) presents.push(m); compter('ajout participant par un autre'); }
     } else if (t < 0.95) {
+      const mv = base.Mouvements.filter(m => m.soiree_id === sid && m.etat === 'actif' && ['achat', 'butin'].includes(m.type));
+      if (mv.length) { const m = choisir(mv); const type = m.type === 'achat' ? 'butin' : 'achat'; jouer(base, 'M1', 'corriger', { mouvement_id: m.id, client_id: 'c' + ++compteur, type, quantite: Number(m.quantite), montant_total: type === 'butin' ? 0 : entre(1, 3000) * Number(m.quantite), membre_id: m.membre_id }); compter('correction du type'); }
+    } else if (t < 0.97) {
       const p = choisir(presents);
       if (presents.length > 1) { jouer(base, qui, 'retirerParticipant', { soiree_id: sid, membre_id: p, redistribuer: alea() < 0.5 }); compter('retrait participant'); }
     } else {
@@ -191,6 +204,37 @@ function soireeAleatoire(base, nMembres) {
     }
   }
   controler(base, sid);
+
+  // Un « réglé » posé par erreur, puis annulé.
+  const regles = base.Virements.filter(x => x.soiree_id === sid && x.etat === 'regle');
+  if (regles.length && alea() < 0.2) { const r = choisir(regles); jouer(base, r.de_membre, 'annulerRegle', { virement_id: r.id }); compter('réglé annulé'); controler(base, sid); }
+
+  // Réouverture puis nouvelle clôture, avec d'autres choix de stock.
+  if (alea() < 0.15) {
+    const ok = jouer(base, 'M1', 'rouvrirSoiree', { soiree_id: sid });
+    if (ok) {
+      compter('réouverture');
+      const v2 = vueSoiree(base, sid); const st = {};
+      for (const l of lotsSoiree()) if ((v2.lots[l.id] || {}).stock > 1e-9) st[l.id] = alea() < 0.5 ? { choix: 'perte' } : { choix: 'report', garde_par: choisir(presents), benefice: choisir(['achat', 'vente']) };
+      jouer(base, 'M1', 'cloturer', { soiree_id: sid, stock: st });
+      if (base.Soirees.find(x => x.id === sid).etat !== 'cloturee') stats.ecarts.push({ sid, msg: 'soirée rouverte non reclôturée : ' + stats.dernierRefus });
+      controler(base, sid);
+    }
+  }
+
+  // Purge des vieilles soirées soldées : le cumul de chacun ne doit pas bouger.
+  if (alea() < 0.3) {
+    const s0 = base.Soirees.find(x => x.etat === 'cloturee' && x.id !== sid);
+    if (s0) {
+      for (const vir of vueSoiree(base, s0.id).virements) jouer(base, vir.de, 'marquerRegle', { soiree_id: s0.id, de: vir.de, a: vir.a, montant: vir.montant });
+      const avant = vue(base, base.Membres[0]).soldes;
+      if (jouer(base, 'M0', 'purgerSoiree', { soiree_id: s0.id })) {
+        compter('purge');
+        const apres = vue(base, base.Membres[0]).soldes;
+        for (const id of new Set([...Object.keys(avant), ...Object.keys(apres)])) if ((avant[id] || 0) !== (apres[id] || 0)) stats.ecarts.push({ sid: s0.id, msg: `purge : le cumul de ${id} a changé` });
+      }
+    }
+  }
   stats.soirees++;
 }
 

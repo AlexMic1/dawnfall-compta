@@ -32,7 +32,13 @@ function traiter(base, ctx, action, d) {
   const membre = id => { const m = base.Membres.find(x => x.id === id); exiger(m, 'Membre introuvable.'); return m; };
   const presents = sid => base.Participants.filter(p => p.soiree_id === sid && p.etat === 'present');
   const estParticipant = (sid, mid) => presents(sid).some(p => p.membre_id === mid);
-  const acheteurs = lotId => new Set(base.Mouvements.filter(m => m.lot_id === lotId && m.etat === 'actif' && (m.type === 'achat' || m.type === 'report')).map(m => m.membre_id));
+  // Acheteurs d'un lot. Pour un stock reporté, ce sont les acheteurs du lot d'origine, si le bénéfice reste à la soirée d'achat.
+  const acheteurs = lotId => {
+    const lot = base.Lots.find(l => l.id === lotId) || {};
+    const origine = base.Lots.find(l => l.id === lot.lot_origine_id);
+    const herites = origine && origine.regle_benefice === 'achat' ? acheteurs(origine.id) : new Set();
+    return new Set(base.Mouvements.filter(m => m.lot_id === lotId && m.etat === 'actif' && (m.type === 'achat' || (m.type === 'report' && herites.has(m.membre_id)))).map(m => m.membre_id));
+  };
   const participantOuGestion = s => exiger(estParticipant(s.id, moi.id) || rang >= 2, 'Réservé aux participants de la soirée.');
   const supprimer = (onglet, garder) => { const avant = base[onglet].length; base[onglet] = base[onglet].filter(garder); if (base[onglet].length !== avant) marquer(onglet); };
   const verifierStock = sid => {
