@@ -1,0 +1,141 @@
+# Spec : app de compta des soirées commerce DAWNFALL
+
+**Version décrite : V2 (18/12/2026).** Ce fichier fait foi. Il est mis à jour dans la même PR que le code, à chaque version.
+Historique des versions : [CHANGELOG.md](CHANGELOG.md). Spec d'origine (V1, archivée) : [Claude Doc](https://claude.ai/artifact/MC6mQiVS6TEogU5kDaCGUw).
+
+## 1. Objectif
+
+L'app dit, pour chaque soirée commerce, qui doit virer combien à qui. Elle rembourse d'abord ceux qui ont avancé l'argent, puis partage le bénéfice (ou la perte) entre les participants.
+
+1. On achète des marchandises à un endroit pour les revendre ailleurs.
+2. Plusieurs acheteurs et plusieurs vendeurs par soirée. Celui qui achète n'est pas forcément celui qui vend.
+3. Un achat peut se revendre en plusieurs fois, et une vente peut puiser dans plusieurs achats.
+4. Les pertes sont gérées : vaisseau détruit, vol, vente sous le prix prévu.
+5. Un décompte par soirée, et un solde cumulé par membre, avec compensation.
+
+Tout le bénéfice va aux participants. Aucune part n'est prélevée pour la caisse de la corpo. Monnaie : aUEC.
+
+## 2. Utilisateurs et droits
+
+Connexion par Discord. Un membre du serveur Discord DAWNFALL est validé tout seul à sa première connexion. Tout autre compte demande l'accès et ne voit rien tant qu'un Trésorier ou un Admin ne l'a pas validé. Le premier compte connecté devient Admin fondateur (Alex) : personne ne peut lui retirer ce statut. Chaque membre a un pseudo, pré-rempli avec son pseudo Discord et modifiable. L'app ne demande aucun email.
+
+Une session dure 7 jours par appareil. On peut être connecté sur plusieurs appareils en même temps (PC et téléphone).
+
+| Action | Membre | Trésorier | Admin |
+|---|---|---|---|
+| Ouvrir une soirée, y participer, la renommer (si participant) | Oui | Oui | Oui |
+| Ajouter un membre à la soirée (si participant) | Oui | Oui | Oui |
+| Retirer un participant (avec confirmation) | Oui | Oui | Oui |
+| Saisir un achat, une vente, une perte, un butin | Oui | Oui | Oui |
+| Ajouter une marchandise | Oui | Oui | Oui |
+| Régler le partage d'un lot | Oui | Oui | Oui |
+| Clôturer une soirée (si participant, avec confirmation) | Oui | Oui | Oui |
+| Corriger ou annuler une saisie | Les siennes, soirée ouverte | Oui | Oui |
+| Marquer un virement réglé | S'il paie | Oui | Oui |
+| Annuler un "Réglé" | S'il l'a posé ou s'il paie | Oui | Oui |
+| Saisir dans une soirée clôturée, la rouvrir | Non | Oui | Oui |
+| Renommer ou fusionner des marchandises | Non | Oui | Oui |
+| Valider une demande d'accès, voir le solde de tous | Non | Oui | Oui |
+| Purger une vieille soirée | Non | Non | Oui |
+| Retirer un accès, nommer ou retirer un Trésorier ou un Admin | Non | Non | Oui |
+
+Partout où un statut s'affiche, le survoler (PC) ou appuyer dessus (téléphone) montre ses droits. Chaque action est journalisée : qui, quand, quoi.
+
+## 3. Règles de calcul
+
+### Lots
+
+Un lot = une marchandise dans une soirée. Si 15 membres achètent de l'Atlasium dans la même soirée, il y a 1 lot et 15 achats. Un stock reporté d'une soirée précédente forme un lot à part, même pour la même marchandise. Le vendeur choisit le lot dans lequel il vend.
+
+### Coût, résultat, solde
+
+1. **Coût moyen** d'un lot = total payé ÷ quantité entrée (achats + butin). Une vente consomme des unités au coût moyen. Elle ne peut pas dépasser le stock restant du lot.
+2. **Résultat** = ventes − coût moyen × unités vendues − coût des unités perdues. Le stock pas encore vendu n'y compte pas.
+3. **Solde** = avancé + part du résultat − encaissé. Positif : on lui doit. Négatif : il doit.
+4. **Arrondi** à l'aUEC entier. Le reste d'arrondi va à celui qui a le plus de parts (au premier inscrit en cas d'égalité). La somme des soldes fait toujours zéro.
+5. **Virements** : l'app compense les soldes et propose le moins de virements possible.
+6. **Vue cumulée** : les soldes des soirées s'additionnent par membre. Celui qui paie marque le virement "réglé" ; il sort du solde. Un "Réglé" posé par erreur peut être annulé.
+
+Exemple : A achète 100 SCU pour 100 000, B 50 SCU pour 60 000. C vend les 150 SCU pour 250 000. Résultat 90 000, soit 30 000 chacun. Soldes : A +130 000, B +90 000, C −220 000. Virements : C vire 130 000 à A et 90 000 à B.
+
+### Partage du résultat
+
+1. Le partage se fait par lot, entre les personnes cochées sur ce lot.
+2. À la création d'un lot, tous les participants présents sont cochés. Un participant arrivé plus tard est coché sur les nouveaux lots seulement. En l'ajoutant, on peut choisir de le cocher aussi sur les lots existants.
+3. **Un acheteur reste toujours dans le partage de son lot** : on ne peut pas le décocher, ni lui mettre 0 part. Pour un stock reporté, la règle vaut seulement si le bénéfice va à la soirée d'achat ; l'acheteur d'origine est alors gardé dans le partage du lot repris.
+4. Par défaut, parts égales. Un partage spécial se saisit en nombre de parts (A 2, B 1, C 1), affiché en barres avec parts, pourcentage et montant.
+5. Décocher quelqu'un d'autre que soi demande une confirmation.
+
+### Butin
+
+Une marchandise récupérée entre en stock à coût zéro. Personne n'est remboursé. Elle fait baisser le coût moyen du lot.
+
+### Clôture et stock invendu
+
+À la clôture, pour chaque lot avec du stock, on choisit : report (avec qui le garde en soute) ou perte. En cas de report, on choisit qui touchera le bénéfice de sa vente : "Ceux de cette soirée" (soirée d'achat) ou "Ceux de la soirée où il sera vendu". Dans les deux cas, les acheteurs d'origine sont remboursés en premier. Le stock reporté apparaît dans la soirée suivante avec sa quantité et son coût, et un bouton "Ramener dans cette soirée". Quand celui qui le garde s'inscrit à une soirée, l'app lui propose de le ramener.
+
+### Retrait d'un participant
+
+Ses saisies restent dans les chiffres. Il est toujours remboursé de ce qu'il a avancé. Un choix dit si sa part de bénéfice est redistribuée aux autres ou non. Il garde sa part sur les lots dont il est acheteur.
+
+### Corrections
+
+1. **Corriger une saisie** : tout peut changer, y compris le type (achat, vente, perte, butin), la marchandise ou le lot. L'ancienne ligne est annulée, la nouvelle lui est liée. Un report de stock ne se corrige pas : on l'annule.
+2. **Rouvrir une soirée clôturée** (Trésorier, Admin) : les pertes automatiques de la clôture sont annulées, on corrige, puis on reclôture avec d'autres choix. Impossible si son stock reporté a déjà été repris ailleurs.
+3. **Renommer ou fusionner des marchandises** : la fusion déplace tous les lots vers la marchandise gardée. Les deux doivent avoir la même unité. L'ancien nom devient un autre nom de la marchandise gardée.
+4. **Renommer une soirée.**
+
+### Purge
+
+Un Admin peut effacer une vieille soirée seulement si elle est clôturée, sans virement restant et sans stock reporté en attente. Les soldes ne changent pas. L'Historique ne propose le bouton que pour ces soirées.
+
+## 4. Écrans
+
+L'app marche sur PC (deuxième écran en jeu) et sur téléphone. Sur téléphone, la navigation est une barre d'onglets en bas.
+
+1. **Connexion** : "Se connecter avec Discord".
+2. **Soirées** (accueil) : les soirées ouvertes, avec "Ouvrir une soirée". Un bandeau rappelle les virements que je dois encore.
+3. **Soirée** : retour aux soirées, Renommer, Clôturer (ou Rouvrir). Quatre grosses touches : Achat, Vente, Perte, Butin. Bénéfice de la soirée et ma part. Participants, avec "Ajouter un membre". Lots avec "Partagent le bénéfice :" et pastilles par personne (acheteurs verrouillés). Stock reporté. Qui vire combien à qui, avec Réglé et "Pas réglé en fait". Saisies : filtre Toutes / Mes saisies, recherche, Corriger, Annuler.
+4. **Saisie** : marchandise (liste du catalogue, FR ou EN), quantité, prix en total ou par unité (bascule et unité écrite dans le champ), qui a payé ou encaissé, lieu facultatif. Pour une vente, choix du lot avec son stock.
+5. **Mon solde** : ce que je dois et ce qu'on me doit, toutes soirées confondues. Trésoriers et Admins voient tout le monde.
+6. **Historique** : soirées passées, badge "Reste à régler", bouton Purger (Admin).
+7. **Journal** : chaque action en phrase lisible, avec auteur et heure.
+8. **Gestion** (Trésorier, Admin) : demandes d'accès, membres et statuts, marchandises (renommer, fusionner).
+9. **Aide** : bulles d'explication sur les éléments principaux, et une visite guidée au premier passage, relançable avec le bouton "?".
+
+Montants rapides : l'app comprend "1.7M", "250k", "1 761 000". Bouton "Copier le récap" pour Discord. App installable sur l'écran d'accueil, avec le logo DAWNFALL comme icône.
+
+### Catalogue des marchandises
+
+La liste de choix vient de la base de la corpo : Sheet "DATA BASE", onglet Marchandise, colonne A = nom anglais, colonne B = nom français. L'onglet "Catalogue" du Sheet de compta la recopie par une formule IMPORTRANGE ; le script le lit et l'envoie à la page. Les deux noms désignent la même marchandise (recherche sans accents ni majuscules). Si l'onglet est vide, la page utilise la liste de secours du code (`docs/marchandises.js`). On peut toujours taper une marchandise absente du catalogue : l'app la crée et alerte si le nom ressemble à un existant.
+
+## 5. Style
+
+Identité du [site DAWNFALL](https://dawnfall-sc.fr/) : fond #0D0F12, orange #E85D1A, texte #E8EAED, texte secondaire #8B9299, bordures #2E343C, titres Rajdhani, texte Inter, coins 4 px. Logo en halo derrière le haut de page (atténué sur téléphone). Touches en relief "rétroéclairé", encadrés en relief discret. Animations courtes (100 à 150 ms) au survol, à l'appui et au relâchement ; aucune animation si l'appareil demande à les réduire.
+
+## 6. Architecture
+
+1. **Page web** sur GitHub Pages (dépôt AlexMic1/dawnfall-compta, dossier `docs/`).
+2. **Apps Script** rattaché au Sheet, sur le compte Google de la corpo, déployé en "exécuter en tant que moi" et limité à ce seul fichier. Il vérifie la session, applique les droits, fait tous les calculs, lit et écrit le Sheet.
+3. **Google Sheet** privé : Membres, Marchandises, Soirees, Participants, Lots, Concernes, Mouvements, Virements, Journal, plus Catalogue (lecture seule). À côté de chaque identifiant, le script écrit le pseudo ou le nom de la marchandise, pour qu'on puisse lire le Sheet.
+4. **Connexion Discord** via une application OAuth (pas un bot). Le secret est dans les propriétés du script, jamais dans le dépôt.
+
+Mise en service et mise à jour du script : [DEPLOIEMENT.md](DEPLOIEMENT.md). Évolutions à venir : [BACKLOG.md](BACKLOG.md).
+
+## 7. Fiabilité et sécurité
+
+1. Une écriture à la fois (verrou). Le serveur revérifie tout avant d'écrire : droits, soirée ouverte, stock suffisant.
+2. Chaque saisie porte un identifiant unique : un double clic ne crée pas deux lignes.
+3. Rien ne s'efface, sauf la purge : annuler marque la ligne "annulée", elle reste au journal.
+4. La page recharge après chaque action, et toutes les 30 secondes si l'onglet est affiché.
+5. Retirer l'accès à un membre bloque sa connexion mais garde ses lignes et son solde.
+6. Tout texte qui commence par = + − ou @ est neutralisé avant d'être écrit dans le Sheet.
+7. Sauvegarde : l'historique des versions du Google Sheet. Il n'y a pas de copie automatique, car le script n'a accès qu'à ce fichier.
+8. Risques restants : vol du compte Google corpo (à protéger par la validation en deux étapes), erreur dans le code (couverte par les tests automatiques et la simulation de soirées aléatoires).
+
+## 8. Hors périmètre
+
+1. Frais annexes : carburant, réparations, location, taxes.
+2. Notifications Discord.
+3. Prélèvement pour une caisse de la corpo.
+4. Statistiques et export CSV.
