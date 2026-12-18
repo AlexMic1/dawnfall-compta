@@ -30,6 +30,7 @@ Modifs demandées par Alex, à faire par lot. Les plus récentes en bas.
 30. **Ramener du stock reporté dans la soirée** : un bouton "Ramener dans cette soirée" sur chaque lot de l'encadré Stock reporté. Quand celui qui le garde en soute s'inscrit à une soirée, l'app lui propose de le ramener (sans le faire d'office). Aujourd'hui, le lot ne revient que si on choisit "Vente" puis ce lot. Idée d'un testeur. (18/12)
 31. **Quantité du stock reporté** : afficher la quantité restante (et le coût moyen) dans l'encadré Stock reporté et dans la liste de choix de la vente. Idée d'un testeur. (18/12)
 32. **Donner du volume aux vignettes** : aujourd'hui elles sont plates. Lecture retenue : les 4 grosses touches Achat/Vente/Perte/Butin et les encadrés (Lots, Saisies…). Ombre portée en couches, liseré clair en haut comme un panneau de cockpit éclairé, léger dégradé, et une touche qui "s'enfonce" quand on clique. Garder la lisibilité et le style DAWNFALL. Retenu le 18/12 : style C (rétroéclairé) pour les 4 touches, style A (cockpit) pour les encadrés, voir poc/. Animations : survol (monte, s'éclaire), appui (s'enfonce), relâche, 100 à 150 ms, réduites si l'appareil le demande. (18/12)
+33. **Logo DAWNFALL en fond** : style C retenu le 18/12 (halo en couleur en haut de page, derrière le titre et les touches, qui s'efface vers le bas). Atténuer sur téléphone pour garder "Ouverte par…" et "Clôturer" lisibles. Les encadrés restent opaques. POC : poc/fond-c.css, logo copié dans docs/img/logo-dawnfall.png. (18/12)
 
 ## Propositions de Claude (revue des écrans du 18/12, validées par Alex)
 
@@ -39,7 +40,7 @@ Modifs demandées par Alex, à faire par lot. Les plus récentes en bas.
 18. **Pastilles des lots** : rien ne dit que les pastilles orange désignent ceux qui partagent le bénéfice. Ajouter un libellé "Partagent le bénéfice :". Lié au point 13.
 19. **Journal lisible** : remplacer "type : vente, lot : L00000012, montant : 55000" par "Vente de 10 SCU d'Atlasium pour 55 000 aUEC". Préciser aussi quelle saisie a été annulée.
 20. **Bouton Corriger** (validé par Alex le 18/12) : il n'existe que "Annuler". Pour corriger un prix, il faut annuler puis ressaisir. Ajouter "Corriger", qui préremplit le formulaire.
-21. **Logo** : il est chargé depuis le site dawnfall-sc.fr. Si le site change d'adresse, le logo disparaît. Le copier dans l'app. Utiliser aussi le vrai logo DAWNFALL comme icône de l'app installée sur téléphone (validé par Alex le 18/12).
+21. **Logo** : il est chargé depuis le site dawnfall-sc.fr. Si le site change d'adresse, le logo disparaît. Le copier dans l'app (fait sur la branche V2 : docs/img/logo-dawnfall.png, il reste à brancher l'en-tête dessus). Utiliser aussi le vrai logo DAWNFALL comme icône de l'app installée sur téléphone (validé par Alex le 18/12).
 22. **Messages de confirmation** : ils s'empilent au milieu, en bas, et masquent le contenu. Les placer dans un coin, et en garder un seul à la fois.
 
 ## Fait
