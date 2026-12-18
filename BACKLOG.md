@@ -53,6 +53,8 @@ Pour plus tard
 
 Vérifié sans défaut : contrastes des textes (scan automatique WCAG AA), focus clavier visible, focus placé dans les fenêtres et fermeture par Échap, aucun débordement de page sur PC.
 
+50. **Titres des encadrés peu distincts du contenu** (Participants, Lots, Stock reporté…) : même couleur, taille proche, pas de bandeau. Piste : bandeau d'en-tête teinté avec filet orange à gauche, titre plus gros et plus gras, compteur à droite ; noms de lots un cran en dessous. POC à montrer avant de coder. (18/12, 1.2)
+
 ### Réactivité (demandé par Alex le 18/12 : "c'est bien mais c'est LENT")
 
 Découpage décidé le 18/12 : **1.2** = points 34 à 43 (affichage) + 44 et 45 (côté page, rien à recoller). **1.3** = points 46 à 48, choisis selon la mesure du point 44 (script à recoller).
