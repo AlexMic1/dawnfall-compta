@@ -19,6 +19,11 @@ Modifs demandées par Alex, à faire par lot. Les plus récentes en bas.
 13. **Vignettes explicatives (claires !)** sur les principaux éléments : boutons Achat/Vente/Perte/Butin, règle de partage, lots, virements, statuts. (18/12)
 14. **Visite guidée** au premier lancement, relançable depuis un menu. (18/12)
 23. **Filtre et recherche dans Saisies** : bascule "Mes saisies" / "Toutes les saisies", et une loupe pour chercher une saisie (marchandise, membre, lieu, montant). (18/12)
+24. **Annuler un "Réglé"** posé par erreur sur un virement (celui qui l'a marqué, ou Trésorier et plus). (18/12)
+25. **Renommer et fusionner des marchandises** : corriger une faute de frappe, fusionner deux doublons en une seule marchandise. (18/12)
+26. **Déplacer une saisie** vers un autre lot, ou changer son type (achat, vente…), via le bouton Corriger. (18/12)
+27. **Revenir sur la clôture** : rouvrir une soirée clôturée, ou changer les choix de stock (reporté ou perdu, qui le garde en soute). Réservé Trésorier et plus. (18/12)
+28. **Renommer une soirée.** (18/12)
 
 ## Propositions de Claude (revue des écrans du 18/12, à valider par Alex)
 
