@@ -1,0 +1,7 @@
+/* Commun aux 3 variantes : hiérarchie + encadrés à hauteur limitée */
+.bloc > h2 { font-size: 20px; font-weight: 700; letter-spacing: .02em; }
+.bloc > h2 small { font: 500 13px var(--corps); }
+.lot-tete h3, .bloc h3 { font-size: 15px; font-weight: 600; color: var(--texte); }
+#saisies, #lots, #reportes { max-height: 560px; overflow-y: auto; overscroll-behavior: contain; }
+#saisies > h2, #lots > h2, #reportes > h2 { position: sticky; top: -16px; z-index: 2; }
+@media (max-width: 600px) { #saisies, #lots, #reportes { max-height: 70dvh; } }
