@@ -24,6 +24,7 @@ Modifs demandées par Alex, à faire par lot. Les plus récentes en bas.
 26. **Déplacer une saisie** vers un autre lot, ou changer son type (achat, vente…), via le bouton Corriger. (18/12)
 27. **Revenir sur la clôture** : rouvrir une soirée clôturée, ou changer les choix de stock (reporté ou perdu, qui le garde en soute). Réservé Trésorier et plus. (18/12)
 28. **Renommer une soirée.** (18/12)
+29. **Rappel des dettes restantes** : bandeau à l'ouverture de l'app ("Tu dois encore 75 333 aUEC à Kestrel"), et badge "reste à régler" sur les soirées clôturées concernées, dans l'Historique. Idée d'un testeur, validée par Alex. (18/12)
 
 ## Propositions de Claude (revue des écrans du 18/12, à valider par Alex)
 
