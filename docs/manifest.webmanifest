@@ -1,0 +1,12 @@
+{
+  "name": "DAWNFALL Compta",
+  "short_name": "Compta",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0D0F12",
+  "theme_color": "#0D0F12",
+  "lang": "fr",
+  "icons": [
+    { "src": "icone.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
