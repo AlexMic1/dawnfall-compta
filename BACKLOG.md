@@ -16,6 +16,8 @@ Modifs demandées par Alex, à faire par lot. Les plus récentes en bas.
 10. **Annulations illisibles** : orange sur orange. Changer la couleur des saisies annulées. (18/12)
 11. **Choix Total / Unité** : on ne voit pas lequel est sélectionné. Le rendre beaucoup plus visible. (18/12)
 12. **Liste des marchandises du jeu, en FR et EN.** Champ marchandise = liste déroulante où l'on choisit ou tape. Taper "Fer" ou "Iron" pointe vers la même marchandise (un seul id). Il faut une liste de référence des marchandises du jeu avec les deux noms : source à trouver (fournie par Alex ou une base communautaire). (18/12)
+13. **Vignettes explicatives (claires !)** sur les principaux éléments : boutons Achat/Vente/Perte/Butin, règle de partage, lots, virements, statuts. (18/12)
+14. **Visite guidée** au premier lancement, relançable depuis un menu. (18/12)
 
 ## Fait
 
