@@ -53,13 +53,15 @@ Pour plus tard
 
 Vérifié sans défaut : contrastes des textes (scan automatique WCAG AA), focus clavier visible, focus placé dans les fenêtres et fermeture par Échap, aucun débordement de page sur PC.
 
-### Réactivité (1.3, demandé par Alex le 18/12 : "c'est bien mais c'est LENT")
+### Réactivité (demandé par Alex le 18/12 : "c'est bien mais c'est LENT")
 
-44. **Mesurer d'abord** : relevé discret du temps de chaque appel (réseau, script, lecture du Sheet, écriture). Alex l'utilise une soirée, puis on choisit.
-45. **Affichage immédiat** : la saisie apparaît tout de suite, marquée "envoi…", puis se confirme ou s'annule avec un message. Côté page seulement.
-46. **Lecture du Sheet en un seul passage, avec un cache** de 1 à 2 minutes vidé à chaque écriture (script à recoller).
-47. **N'écrire que les lignes qui changent**, au lieu de réécrire des onglets entiers (script à recoller).
-48. **Réponse plus légère** : catalogue gardé dans le navigateur, journal envoyé seulement sur l'écran Journal (script à recoller).
+Découpage décidé le 18/12 : **1.2** = points 34 à 43 (affichage) + 44 et 45 (côté page, rien à recoller). **1.3** = points 46 à 48, choisis selon la mesure du point 44 (script à recoller).
+
+44. **(1.2) Mesurer d'abord** : relevé discret du temps de chaque appel (réseau, script, lecture du Sheet, écriture). Alex l'utilise une soirée, puis on choisit.
+45. **(1.2) Affichage immédiat** : la saisie apparaît tout de suite, marquée "envoi…", puis se confirme ou s'annule avec un message. Côté page seulement.
+46. **(1.3) Lecture du Sheet en un seul passage, avec un cache** de 1 à 2 minutes vidé à chaque écriture (script à recoller).
+47. **(1.3) N'écrire que les lignes qui changent**, au lieu de réécrire des onglets entiers (script à recoller).
+48. **(1.3) Réponse plus légère** : catalogue gardé dans le navigateur, journal envoyé seulement sur l'écran Journal (script à recoller).
 49. **Plus tard, seulement si 44 à 48 ne suffisent pas** : changer de socle (Firebase ou Supabase). Refonte du serveur.
 
 ## Propositions de Claude (revue des écrans du 18/12, validées par Alex)
