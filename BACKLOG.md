@@ -10,6 +10,7 @@ Modifs demandées par Alex, à faire par lot. Les plus récentes en bas.
 4. **"Soirée" dans la barre du haut = menu des soirées en cours.** Aujourd'hui il ouvre directement la soirée où je participe ; la liste n'apparaît que si je ne participe à aucune. (18/12)
 5. **"Résultat provisoire" pas clair.** C'est aujourd'hui le bénéfice de toute la soirée : ventes moins le coût d'achat des unités vendues, moins les pertes. Le stock pas encore vendu n'y compte pas. Renommer et expliquer, et peut-être afficher aussi "ma part". (18/12)
 6. **Purge des vieilles soirées** : bouton qui ne propose que les soirées clôturées, entièrement réglées, sans stock reporté. À faire quand le besoin arrive. (18/12)
+7. **Connexion PC et téléphone en même temps** : prévue par le code (une session par appareil, 7 jours), mais Alex a cru voir l'inverse. À vérifier en premier, en vrai, au lancement du backlog. (18/12)
 
 ## Fait
 
