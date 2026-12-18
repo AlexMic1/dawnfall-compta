@@ -1,0 +1,16 @@
+/* B. Plaque blindée : biseau marqué, effet métal */
+.touche {
+  background: linear-gradient(160deg, #2A313C 0%, #1A1F27 45%, #101318 100%);
+  border: 1px solid #0A0C0F;
+  box-shadow: inset 1px 1px 0 rgba(255,255,255,.14), inset -2px -2px 0 rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.03);
+  filter: drop-shadow(0 4px 0 #07080A) drop-shadow(0 10px 12px rgba(0,0,0,.5));
+  transition: transform var(--m100) var(--ease-out), filter var(--m100) var(--ease-out);
+}
+.touche::before { width: 5px; }
+.touche:hover { background: linear-gradient(160deg, #303845 0%, #1E242D 45%, #12161B 100%); }
+.touche:active { transform: translateY(4px); filter: drop-shadow(0 0 0 #07080A) drop-shadow(0 3px 4px rgba(0,0,0,.5)); }
+.bloc {
+  background: linear-gradient(160deg, #1B2029 0%, #12161C 100%);
+  border-color: #0A0C0F;
+  box-shadow: inset 1px 1px 0 rgba(255,255,255,.07), inset -1px -1px 0 rgba(0,0,0,.5), 0 3px 0 #08090B, 0 10px 20px rgba(0,0,0,.35);
+}

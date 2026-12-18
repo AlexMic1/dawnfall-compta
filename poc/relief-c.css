@@ -1,0 +1,16 @@
+/* C. Panneau rétroéclairé : la couleur de la touche diffuse dans la vignette */
+.touche {
+  background:
+    radial-gradient(120% 140% at 0% 50%, color-mix(in srgb, var(--accent, var(--orange)) 22%, transparent) 0%, transparent 60%),
+    linear-gradient(180deg, #1D222B 0%, #14181E 100%);
+  border-color: color-mix(in srgb, var(--accent, var(--orange)) 35%, #2E343C);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08);
+  filter: drop-shadow(0 6px 14px rgba(0,0,0,.55)) drop-shadow(0 0 10px color-mix(in srgb, var(--accent, var(--orange)) 18%, transparent));
+  transition: transform var(--m100) var(--ease-out), filter var(--m100) var(--ease-out);
+}
+.touche:hover { border-color: var(--accent, var(--orange)); }
+.touche:active { transform: translateY(2px) scale(.99); filter: drop-shadow(0 2px 4px rgba(0,0,0,.55)); }
+.bloc {
+  background: linear-gradient(180deg, #181C24 0%, #13161C 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 10px 24px rgba(0,0,0,.4);
+}

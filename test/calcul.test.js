@@ -115,7 +115,7 @@ test('un lot avec un résultat et personne de concerné est refusé', () => {
     ordre,
     lots: [lot('L1', [{ membre_id: 'A', parts: 1, actif: false }])],
     mouvements: [achat('L1', 'A', 10, 1000), vente('L1', 'A', 10, 3000)],
-  }), /concern/i);
+  }), /concernée/i);
 });
 
 test('report de stock : entrée "report" créditée à l\u2019acheteur d\u2019origine', () => {

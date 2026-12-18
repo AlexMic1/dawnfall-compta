@@ -27,7 +27,7 @@ function calculerSoiree(entree) {
     const ventes = somme(['vente'], 'montant_total');
     const perdu = somme(['perte'], 'quantite');
     const stock = entrees - vendu - perdu;
-    if (stock < -1e-9) throw new Error(`Stock insuffisant dans le lot ${lot.id}`);
+    if (stock < -1e-9) throw new Error('Stock insuffisant dans ce lot : on ne peut pas vendre ou perdre plus que ce qui reste.');
 
     const coutMoyen = entrees > 0 ? coutTotal / entrees : 0;
     const pertesPartagees = lot.regle_pertes !== 'acheteur';
@@ -51,7 +51,7 @@ function calculerSoiree(entree) {
     const actifs = lot.concernes.filter(c => c.actif !== false && Number(c.parts) > 0);
     const totalParts = actifs.reduce((s, c) => s + Number(c.parts), 0);
     if (Math.abs(resultat) > 1e-9 && totalParts === 0) {
-      throw new Error(`Personne n'est concerné par le lot ${lot.id}`);
+      throw new Error('Il faut au moins une personne concernée par chaque lot qui a un résultat.');
     }
     for (const c of actifs) {
       ajouter(c.membre_id, resultat * Number(c.parts) / totalParts);

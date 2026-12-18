@@ -53,7 +53,22 @@ a { color: var(--orange-clair); }
 #nav a:hover { color: var(--texte); }
 #nav a[aria-current="page"] { color: var(--texte); background: var(--surface-2); }
 @media (max-width: 640px) {
-  #nav { order: 3; width: 100%; margin: 0 -8px; }
+  /* Téléphone : la navigation devient une barre d'onglets en bas de l'écran */
+  #nav {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; margin: 0; gap: 0; overflow: visible;
+    display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+    background: rgba(13, 15, 18, 0.96); border-top: 1px solid var(--bord); padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
+  }
+  #nav[hidden] { display: none; }
+  #nav a { text-align: center; padding: 10px 2px; font-size: 13px; min-height: 48px; display: flex; align-items: center; justify-content: center; }
+  #nav a[aria-current="page"] { color: var(--orange-clair); background: transparent; box-shadow: inset 0 2px 0 var(--orange); }
+  .aide-tour { margin-left: auto; }
+  /* backdrop-filter ferait de la barre le repère de la barre d'onglets : on l'enlève sur téléphone */
+  .barre { backdrop-filter: none; background: var(--fond); }
+  .liste li { flex-wrap: wrap; }
+  .liste li > .actions, .liste li > button { margin-left: auto; }
+  main { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  #toasts { right: 12px; left: 12px; width: auto; bottom: calc(72px + env(safe-area-inset-bottom)); }
 }
 
 main { max-width: 1180px; margin: 0 auto; padding: 24px 20px 64px; }
@@ -91,8 +106,21 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 .touche small { font: 400 12px var(--corps); color: var(--texte-2); letter-spacing: 0; }
 .touche::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent, var(--orange)); }
-.touche:hover { background: var(--surface-2); border-color: var(--accent, var(--orange)); }
-.touche:active { transform: translateY(1px); }
+.touche {
+  background:
+    radial-gradient(120% 140% at 0% 50%, color-mix(in srgb, var(--accent, var(--orange)) 22%, transparent) 0%, transparent 60%),
+    linear-gradient(180deg, #1D222B 0%, #14181E 100%);
+  border-color: color-mix(in srgb, var(--accent, var(--orange)) 35%, var(--bord));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .55)) drop-shadow(0 0 10px color-mix(in srgb, var(--accent, var(--orange)) 18%, transparent));
+  transition: transform var(--m150) var(--ease-out), filter var(--m150) var(--ease-out), border-color var(--m150) var(--ease-out);
+}
+/* Survol : la touche monte et s'éclaire. Appui : elle s'enfonce. Relâche : elle remonte. */
+.touche:hover {
+  border-color: var(--accent, var(--orange)); transform: translateY(-2px);
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, .6)) drop-shadow(0 0 16px color-mix(in srgb, var(--accent, var(--orange)) 32%, transparent));
+}
+.touche:active { transform: translateY(2px); transition-duration: var(--m100); filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .55)); }
 .touche[data-type="vente"] { --accent: var(--gain); }
 .touche[data-type="perte"] { --accent: var(--dette); }
 .touche[data-type="butin"] { --accent: #C9A227; }
@@ -100,7 +128,10 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 /* Grille soirée */
 .grille { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 24px; align-items: start; }
 @media (max-width: 900px) { .grille { grid-template-columns: 1fr; } }
-.bloc { background: var(--surface); border: 1px solid var(--bord); border-radius: var(--r); padding: 16px; }
+.bloc {
+  background: linear-gradient(180deg, #181D25 0%, #13171D 100%); border: 1px solid var(--bord); border-radius: var(--r); padding: 16px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 1px 0 rgba(0, 0, 0, .5), 0 8px 18px rgba(0, 0, 0, .35);
+}
 .bloc + .bloc { margin-top: 16px; }
 .bloc > h2 { margin-bottom: 12px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .bloc > h2 small { font: 400 13px var(--corps); color: var(--texte-2); }
@@ -163,9 +194,18 @@ input, select, textarea {
 input:focus, select:focus { border-color: var(--orange); outline: none; box-shadow: 0 0 0 2px rgba(232, 93, 26, 0.25); }
 input[aria-invalid="true"] { border-color: var(--dette); }
 .ligne-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.bascule { display: inline-flex; border: 1px solid var(--bord); border-radius: var(--r); overflow: hidden; }
-.bascule button { border: 0; border-radius: 0; min-height: 32px; padding: 4px 10px; font-size: 13px; background: transparent; color: var(--texte-2); }
-.bascule button[aria-pressed="true"] { background: var(--surface-2); color: var(--texte); }
+/* Total / par unité : le choix actif est plein orange, avec une coche, et l'unité est écrite dans le champ */
+.prix-tete { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.prix-tete label { margin: 0; color: var(--texte); font-weight: 600; font-size: 14px; }
+.bascule { display: inline-flex; border: 1px solid var(--orange); border-radius: var(--r); padding: 2px; gap: 2px; background: var(--fond); }
+.bascule button { border: 0; border-radius: 2px; min-height: 32px; padding: 4px 12px; font-size: 13px; font-weight: 600; background: transparent; color: var(--texte-2);
+  transition: background-color var(--m150) var(--ease-out), color var(--m150) var(--ease-out); }
+.bascule button:hover { color: var(--texte); }
+.bascule button[aria-pressed="true"] { background: var(--orange); color: #14100D; }
+.bascule button[aria-pressed="true"]::before { content: "✓ "; }
+.suffixe-wrap { position: relative; }
+.suffixe-wrap input { padding-right: 132px; font-size: 18px; font-weight: 600; }
+.suffixe { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--orange-clair); font-weight: 700; font-size: 14px; pointer-events: none; }
 .case { display: flex; gap: 10px; align-items: flex-start; color: var(--texte); font-size: 14px; }
 .case input { width: 20px; min-height: 20px; margin-top: 2px; accent-color: var(--orange); }
 
@@ -187,7 +227,8 @@ dialog h2 { margin-bottom: 16px; }
 }
 
 /* Notifications */
-#toasts { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: grid; gap: 8px; z-index: 30; width: min(420px, calc(100vw - 24px)); }
+#toasts { position: fixed; right: 20px; bottom: calc(20px + env(safe-area-inset-bottom)); display: grid; gap: 8px; z-index: 30; width: min(360px, calc(100vw - 24px)); pointer-events: none; }
+#toasts .toast { pointer-events: auto; box-shadow: 0 8px 20px rgba(0,0,0,.45); }
 .toast { background: var(--surface-2); border: 1px solid var(--bord); border-left: 3px solid var(--texte-2); border-radius: var(--r); padding: 10px 14px; display: flex; justify-content: space-between; gap: 12px; align-items: center; animation: entrer var(--m200) var(--ease-out); }
 .toast.ok { border-left-color: var(--gain); }
 .toast.echec { border-left-color: var(--dette); }
@@ -209,4 +250,90 @@ dialog h2 { margin-bottom: 16px; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+  .touche:hover, .touche:active, a.carte-soiree.bloc:hover { transform: none; }
 }
+
+/* ---------- V2 ---------- */
+
+/* Logo DAWNFALL en halo derrière le haut de page, qui s'efface vers le bas. Les blocs restent opaques. */
+body { position: relative; isolation: isolate; }
+body::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 40px; height: 560px; z-index: -1; pointer-events: none;
+  background: url(img/logo-dawnfall.png) center top / auto 520px no-repeat; opacity: .13;
+  -webkit-mask-image: linear-gradient(180deg, #000 20%, transparent 95%); mask-image: linear-gradient(180deg, #000 20%, transparent 95%);
+}
+@media (max-width: 640px) { body::before { background-size: auto 300px; height: 360px; opacity: .07; } }
+
+/* Croix de fermeture des fenêtres */
+dialog { position: fixed; }
+.fermer-x {
+  position: absolute; top: 10px; right: 10px; width: 40px; height: 40px; min-height: 40px; padding: 0;
+  display: grid; place-items: center; font-size: 22px; line-height: 1; background: transparent; border-color: transparent; color: var(--texte-2);
+}
+.fermer-x:hover { color: var(--texte); border-color: var(--bord); background: var(--surface-2); }
+dialog h2 { padding-right: 44px; }
+
+/* Bouton rouge lisible (annuler une saisie, retirer un accès) */
+.principal.danger { background: var(--dette); border-color: var(--dette); color: #14100D; }
+.principal.danger:hover { background: #FF7579; border-color: #FF7579; }
+
+/* Bouton d'aide de la barre */
+.aide-tour { min-height: 36px; width: 36px; padding: 0; border-radius: 999px; border-color: var(--bord); font: 700 16px var(--titre); }
+
+/* Pastilles de lot : un libellé dit à quoi elles servent */
+.puces-titre { font-size: 12px; color: var(--texte-2); width: 100%; margin-bottom: 2px; }
+
+/* Petites étiquettes d'état */
+.badge { display: inline-block; font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--bord); color: var(--texte-2); white-space: nowrap; }
+.badge.alerte { color: var(--orange-clair); border-color: color-mix(in srgb, var(--orange) 50%, var(--bord)); background: rgba(232, 93, 26, .1); }
+
+/* Bandeau des dettes à l'ouverture */
+.bandeau { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; margin-bottom: 20px;
+  border: 1px solid color-mix(in srgb, var(--orange) 55%, var(--bord)); border-left: 3px solid var(--orange); border-radius: var(--r); background: rgba(232, 93, 26, .08); }
+.bandeau ul { margin: 4px 0 0; padding-left: 18px; }
+
+/* Filtre et recherche des saisies */
+.filtres { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.filtres .bascule { border-color: var(--bord); }
+.filtres .bascule button[aria-pressed="true"]::before { content: none; }
+.recherche { position: relative; flex: 1 1 160px; }
+.recherche input { padding-left: 34px; min-height: 40px; font-size: 15px; }
+.recherche::before { content: ''; position: absolute; left: 11px; top: 50%; width: 11px; height: 11px; margin-top: -8px; border: 2px solid var(--texte-2); border-radius: 50%; pointer-events: none; }
+.recherche::after { content: ''; position: absolute; left: 22px; top: 50%; width: 6px; height: 2px; margin-top: 4px; background: var(--texte-2); transform: rotate(45deg); pointer-events: none; }
+
+/* Boutons de ligne (Corriger, Annuler) */
+.liste li > .actions { flex-shrink: 0; gap: 4px; }
+
+/* Bulles d'aide « ? » */
+.info { display: inline-grid; place-items: center; width: 22px; height: 22px; min-height: 22px; padding: 0; margin-left: 6px; border-radius: 999px;
+  font: 700 12px var(--corps); color: var(--texte-2); background: transparent; border: 1px solid var(--bord); vertical-align: middle; }
+.info:hover { color: var(--texte); border-color: var(--texte-2); }
+[popover].bulle { max-width: 300px; line-height: 1.45; }
+[popover].bulle b { display: block; margin-bottom: 4px; font-family: var(--titre); font-size: 15px; }
+
+/* Liste des soirées en cours */
+.soirees { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.carte-soiree { display: block; text-decoration: none; color: var(--texte); }
+.carte-soiree h3 { margin-bottom: 4px; }
+.carte-soiree .meta { color: var(--texte-2); font-size: 13px; }
+.carte-soiree .pied-carte { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 12px; }
+a.carte-soiree.bloc { transition: border-color var(--m150) var(--ease-out), transform var(--m150) var(--ease-out); }
+a.carte-soiree.bloc:hover { border-color: var(--orange); transform: translateY(-2px); }
+a.carte-soiree.bloc + .bloc { margin-top: 0; }
+
+/* Clôture : une colonne, rien de tronqué */
+.cloture-lot select { white-space: normal; }
+
+/* Visite guidée */
+.repere { position: relative; z-index: 41; outline: 2px solid var(--orange); outline-offset: 4px; border-radius: var(--r); }
+dialog.visite { width: min(420px, calc(100vw - 24px)); }
+dialog.visite .etape { font-size: 12px; color: var(--texte-2); margin-bottom: 6px; }
+
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+dialog.visite { margin: auto auto 24px; }
+dialog.visite::backdrop { background: rgba(0, 0, 0, .25); }
+@media (max-width: 640px) { dialog.visite { margin: auto 0 0; } }
+
+.pastille.verrou { cursor: default; }
+.pastille.verrou:hover { border-color: var(--orange); }
+.meta { color: var(--texte-2); font-size: 13px; }

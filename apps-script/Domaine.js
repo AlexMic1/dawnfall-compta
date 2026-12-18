@@ -32,6 +32,15 @@ function traiter(base, ctx, action, d) {
   const membre = id => { const m = base.Membres.find(x => x.id === id); exiger(m, 'Membre introuvable.'); return m; };
   const presents = sid => base.Participants.filter(p => p.soiree_id === sid && p.etat === 'present');
   const estParticipant = (sid, mid) => presents(sid).some(p => p.membre_id === mid);
+  // Acheteurs d'un lot. Pour un stock reporté, ce sont les acheteurs du lot d'origine, si le bénéfice reste à la soirée d'achat.
+  const acheteurs = lotId => {
+    const lot = base.Lots.find(l => l.id === lotId) || {};
+    const origine = base.Lots.find(l => l.id === lot.lot_origine_id);
+    const herites = origine && origine.regle_benefice === 'achat' ? acheteurs(origine.id) : new Set();
+    return new Set(base.Mouvements.filter(m => m.lot_id === lotId && m.etat === 'actif' && (m.type === 'achat' || (m.type === 'report' && herites.has(m.membre_id)))).map(m => m.membre_id));
+  };
+  const participantOuGestion = s => exiger(estParticipant(s.id, moi.id) || rang >= 2, 'Réservé aux participants de la soirée.');
+  const supprimer = (onglet, garder) => { const avant = base[onglet].length; base[onglet] = base[onglet].filter(garder); if (base[onglet].length !== avant) marquer(onglet); };
   const verifierStock = sid => {
     try { calculerSoiree(entreeCalcul(base, sid)); } catch (e) { throw new Refus(e.message); }
   };
@@ -48,12 +57,19 @@ function traiter(base, ctx, action, d) {
     participer() {
       const s = soiree(d.soiree_id); ouverte(s);
       if (estParticipant(s.id, moi.id)) return {};
-      ajouter('Participants', { soiree_id: s.id, membre_id: moi.id, etat: 'present', redistribuer_part: '', ajoute_le: ctx.maintenant, retire_par: '', retire_le: '' });
-      // Arrivée tardive : ON sur les nouveaux lots seulement, donc OFF sur les lots existants.
-      for (const l of base.Lots.filter(x => x.soiree_id === s.id)) {
-        ajouter('Concernes', { lot_id: l.id, membre_id: moi.id, actif: 'non', parts: '1', modifie_par: moi.id, modifie_le: ctx.maintenant });
-      }
+      ajouterPresent(s, moi.id, false);
       journal('participer', s.id);
+      return {};
+    },
+
+    // Un participant inscrit un autre membre (absent de l'app ce soir-là, par exemple).
+    ajouterParticipant() {
+      const s = soiree(d.soiree_id); ouverte(s); participantOuGestion(s);
+      const cible = membre(d.membre_id);
+      exiger(cible.etat_acces === 'valide', 'Ce membre n’a pas accès à l’app.');
+      exiger(!estParticipant(s.id, cible.id), 'Ce membre participe déjà.');
+      ajouterPresent(s, cible.id, !!d.sur_lots_existants);
+      journal('ajouter_participant', s.id, { membre_id: cible.id, sur_lots_existants: !!d.sur_lots_existants });
       return {};
     },
 
@@ -64,7 +80,8 @@ function traiter(base, ctx, action, d) {
       Object.assign(p, { etat: 'retire', redistribuer_part: d.redistribuer ? 'oui' : 'non', retire_par: moi.id, retire_le: ctx.maintenant });
       marquer('Participants');
       if (d.redistribuer) {
-        for (const c of base.Concernes.filter(c => c.membre_id === d.membre_id && base.Lots.some(l => l.id === c.lot_id && l.soiree_id === s.id))) {
+        // Un acheteur reste toujours concerné par les lots où il a acheté.
+        for (const c of base.Concernes.filter(c => c.membre_id === d.membre_id && base.Lots.some(l => l.id === c.lot_id && l.soiree_id === s.id) && !acheteurs(c.lot_id).has(d.membre_id))) {
           c.actif = 'non'; c.modifie_par = moi.id; c.modifie_le = ctx.maintenant;
         }
         marquer('Concernes');
@@ -77,11 +94,45 @@ function traiter(base, ctx, action, d) {
       const nom = texte(d.nom);
       exiger(nom, 'Donne un nom à la marchandise.');
       exiger(['SCU', 'unités', 'boîtes'].includes(d.unite), 'Choisis une unité.');
-      const existe = base.Marchandises.find(m => normaliser(m.nom) === normaliser(nom));
+      const existe = trouverMarchandise(nom);
       if (existe) return { marchandise_id: existe.id };
-      const m = ajouter('Marchandises', { id: ctx.nouvelId('M'), nom, unite: d.unite, cree_par: moi.id, cree_le: ctx.maintenant });
+      const alias = texte(d.alias);
+      const m = ajouter('Marchandises', { id: ctx.nouvelId('M'), nom, unite: d.unite, cree_par: moi.id, cree_le: ctx.maintenant, alias });
       journal('ajouter_marchandise', m.id, { nom, unite: d.unite });
       return { marchandise_id: m.id };
+    },
+
+    renommerMarchandise() {
+      exiger(rang >= 2, 'Réservé aux Trésoriers et Admins.');
+      const m = base.Marchandises.find(x => x.id === d.marchandise_id);
+      exiger(m, 'Marchandise introuvable.');
+      const nom = texte(d.nom);
+      exiger(nom, 'Donne un nom à la marchandise.');
+      const autre = trouverMarchandise(nom);
+      exiger(!autre || autre.id === m.id, `« ${autre && autre.nom} » existe déjà. Fusionne les deux plutôt.`);
+      const ancien = m.nom;
+      m.nom = nom;
+      if (d.alias !== undefined) m.alias = texte(d.alias);
+      marquer('Marchandises');
+      journal('renommer_marchandise', m.id, { ancien, nom });
+      return {};
+    },
+
+    // La marchandise "source" disparaît : ses lots passent sous la marchandise "cible".
+    fusionnerMarchandises() {
+      exiger(rang >= 2, 'Réservé aux Trésoriers et Admins.');
+      const source = base.Marchandises.find(x => x.id === d.source_id);
+      const cible = base.Marchandises.find(x => x.id === d.cible_id);
+      exiger(source && cible && source.id !== cible.id, 'Choisis deux marchandises différentes.');
+      exiger(source.unite === cible.unite, `Unités différentes (${source.unite} et ${cible.unite}) : fusion impossible.`);
+      for (const l of base.Lots.filter(l => l.marchandise_id === source.id)) l.marchandise_id = cible.id;
+      marquer('Lots');
+      const alias = [cible.alias, source.nom, source.alias].map(texte).filter(Boolean).join(', ');
+      cible.alias = [...new Set(alias.split(',').map(a => a.trim()).filter(Boolean))].join(', ').slice(0, 200);
+      supprimer('Marchandises', x => x.id !== source.id);
+      marquer('Marchandises');
+      journal('fusionner_marchandises', cible.id, { source: source.nom, cible: cible.nom });
+      return {};
     },
 
     saisir() {
@@ -112,6 +163,12 @@ function traiter(base, ctx, action, d) {
         type: d.type, quantite: String(quantite), montant_total: String(montant), membre_id: auteur,
         lieu: texte(d.lieu), cause: texte(d.cause), etat: 'actif', saisi_par: moi.id, saisi_le: ctx.maintenant,
       });
+      if (d.type === 'achat') {
+        // Un acheteur est toujours concerné par le lot où il achète.
+        let c = base.Concernes.find(x => x.lot_id === lot.id && x.membre_id === auteur);
+        if (!c) c = ajouter('Concernes', { lot_id: lot.id, membre_id: auteur, actif: 'oui', parts: '1', modifie_par: moi.id, modifie_le: ctx.maintenant });
+        if (c.actif !== 'oui') { c.actif = 'oui'; c.modifie_par = moi.id; c.modifie_le = ctx.maintenant; marquer('Concernes'); }
+      }
       verifierStock(s.id);
       journal('saisir', m.id, { type: d.type, lot: lot.id, quantite, montant });
       return { mouvement_id: m.id, lot_id: lot.id };
@@ -133,8 +190,12 @@ function traiter(base, ctx, action, d) {
       exiger(ancien && ancien.etat === 'actif', 'Saisie introuvable ou déjà annulée.');
       const s = soiree(ancien.soiree_id);
       exiger(rang >= 2 || (ancien.saisi_par === moi.id && s.etat === 'ouverte'), 'Tu ne peux pas corriger cette saisie.');
+      exiger(TYPES.includes(ancien.type), 'Un report de stock ne se corrige pas : annule-le plutôt.');
       ancien.etat = 'annule'; marquer('Mouvements');
-      const r = traiterSous('saisir', { ...d, soiree_id: s.id, lot_id: ancien.lot_id, type: ancien.type, version_de: ancien.id });
+      const type = d.type || ancien.type;
+      // Sans lot ni marchandise précisés, la saisie reste dans son lot.
+      const lot_id = d.lot_id || (d.marchandise_id ? '' : ancien.lot_id);
+      const r = traiterSous('saisir', { ...d, soiree_id: s.id, lot_id, type, version_de: ancien.id });
       journal('corriger', ancien.id, { nouvelle: r.mouvement_id });
       return r;
     },
@@ -142,6 +203,7 @@ function traiter(base, ctx, action, d) {
     basculerConcerne() {
       const lot = lotDe(d.lot_id); const s = soiree(lot.soiree_id); ouverte(s);
       exiger(d.membre_id === moi.id || d.confirme, 'Confirme pour modifier un autre membre.');
+      exiger(d.actif || !acheteurs(lot.id).has(d.membre_id), 'Un acheteur reste toujours concerné par son lot.');
       let c = base.Concernes.find(x => x.lot_id === lot.id && x.membre_id === d.membre_id);
       if (!c) c = ajouter('Concernes', { lot_id: lot.id, membre_id: d.membre_id, actif: 'non', parts: '1', modifie_par: '', modifie_le: '' });
       Object.assign(c, { actif: d.actif ? 'oui' : 'non', modifie_par: moi.id, modifie_le: ctx.maintenant });
@@ -160,6 +222,7 @@ function traiter(base, ctx, action, d) {
         exiger(Number(n) >= 0 && Number(n) <= 100, 'Nombre de parts invalide.');
         const c = base.Concernes.find(x => x.lot_id === lot.id && x.membre_id === mid);
         exiger(c, 'Ce membre n’est pas dans la liste du lot.');
+        exiger(Number(n) > 0 || !acheteurs(lot.id).has(mid), 'Un acheteur garde au moins une part de son lot.');
         c.parts = String(Number(n)); c.modifie_par = moi.id; c.modifie_le = ctx.maintenant;
         marquer('Concernes');
       }
@@ -195,6 +258,58 @@ function traiter(base, ctx, action, d) {
       Object.assign(s, { etat: 'cloturee', cloturee_par: moi.id, cloturee_le: ctx.maintenant });
       marquer('Soirees');
       journal('cloturer', s.id, { stock: choix });
+      return {};
+    },
+
+    // Rouvre une soirée clôturée : on peut alors corriger, puis clôturer à nouveau avec d'autres choix de stock.
+    rouvrirSoiree() {
+      exiger(rang >= 2, 'Réservé aux Trésoriers et Admins.');
+      const s = soiree(d.soiree_id);
+      exiger(s.etat === 'cloturee', 'Cette soirée est déjà ouverte.');
+      const lots = base.Lots.filter(l => l.soiree_id === s.id);
+      exiger(!lots.some(l => l.etat === 'repris'), 'Le stock reporté de cette soirée a déjà été repris ailleurs : réouverture impossible.');
+      for (const m of base.Mouvements.filter(m => m.soiree_id === s.id && m.etat === 'actif' && m.cause === 'Stock invendu à la clôture' && m.saisi_le === s.cloturee_le)) m.etat = 'annule';
+      for (const l of lots) Object.assign(l, { etat: 'ouvert', garde_par: '', regle_benefice: '' });
+      Object.assign(s, { etat: 'ouverte', cloturee_par: '', cloturee_le: '' });
+      marquer('Mouvements'); marquer('Lots'); marquer('Soirees');
+      journal('rouvrir_soiree', s.id);
+      return {};
+    },
+
+    renommerSoiree() {
+      const s = soiree(d.soiree_id); participantOuGestion(s);
+      const nom = texte(d.nom).slice(0, 80);
+      exiger(nom, 'Donne un nom à la soirée.');
+      const ancien = s.nom;
+      s.nom = nom; marquer('Soirees');
+      journal('renommer_soiree', s.id, { ancien, nom });
+      return {};
+    },
+
+    annulerRegle() {
+      const v = base.Virements.find(x => x.id === d.virement_id);
+      exiger(v && v.etat === 'regle', 'Virement introuvable ou déjà annulé.');
+      exiger(v.regle_par === moi.id || v.de_membre === moi.id || rang >= 2, 'Seul celui qui l’a marqué réglé, ou un Trésorier, peut l’annuler.');
+      v.etat = 'annule'; marquer('Virements');
+      journal('annuler_regle', v.id, { de: v.de_membre, a: v.a_membre, montant: Number(v.montant) });
+      return {};
+    },
+
+    // Efface une vieille soirée. Seulement si elle ne change plus aucun solde.
+    purgerSoiree() {
+      exiger(rang >= 3, 'Réservé aux Admins.');
+      const s = soiree(d.soiree_id);
+      exiger(s.etat === 'cloturee', 'Clôture la soirée avant de la purger.');
+      exiger(!vueSoiree(base, s.id).virements.length, 'Il reste des virements à régler sur cette soirée.');
+      const lots = base.Lots.filter(l => l.soiree_id === s.id).map(l => l.id);
+      exiger(!base.Lots.some(l => l.soiree_id === s.id && l.etat === 'reporte'), 'Cette soirée a du stock reporté pas encore repris.');
+      supprimer('Soirees', x => x.id !== s.id);
+      supprimer('Participants', x => x.soiree_id !== s.id);
+      supprimer('Lots', x => x.soiree_id !== s.id);
+      supprimer('Concernes', x => !lots.includes(x.lot_id));
+      supprimer('Mouvements', x => x.soiree_id !== s.id);
+      supprimer('Virements', x => x.soiree_id !== s.id);
+      journal('purger_soiree', s.id, { nom: s.nom });
       return {};
     },
 
@@ -274,6 +389,21 @@ function traiter(base, ctx, action, d) {
     },
   };
 
+  function ajouterPresent(s, membreId, surLotsExistants) {
+    ajouter('Participants', { soiree_id: s.id, membre_id: membreId, etat: 'present', redistribuer_part: '', ajoute_le: ctx.maintenant, retire_par: '', retire_le: '' });
+    // Arrivée tardive : ON sur les nouveaux lots ; sur les lots existants, seulement si on le demande.
+    for (const l of base.Lots.filter(x => x.soiree_id === s.id)) {
+      const c = base.Concernes.find(x => x.lot_id === l.id && x.membre_id === membreId);
+      const actif = surLotsExistants || (c && c.actif === 'oui') ? 'oui' : 'non';
+      if (c) { c.actif = actif; marquer('Concernes'); } else ajouter('Concernes', { lot_id: l.id, membre_id: membreId, actif, parts: '1', modifie_par: moi.id, modifie_le: ctx.maintenant });
+    }
+  }
+
+  function trouverMarchandise(nom) {
+    const n = normaliser(nom);
+    return base.Marchandises.find(m => normaliser(m.nom) === n || String(m.alias || '').split(',').some(a => a.trim() && normaliser(a) === n));
+  }
+
   function creerLot(sid, marchandiseId, origineId, concernesDuLot) {
     const lot = ajouter('Lots', { id: ctx.nouvelId('L'), soiree_id: sid, marchandise_id: marchandiseId, lot_origine_id: origineId || '', regle_benefice: '', regle_pertes: 'partage', etat: 'ouvert', garde_par: '', cree_par: moi.id, cree_le: ctx.maintenant });
     // Bénéfice aux participants de la soirée d'achat : on recopie la liste du lot d'origine.
@@ -288,6 +418,8 @@ function traiter(base, ctx, action, d) {
 
   exiger(actions[action], 'Action inconnue.');
   const resultat = actions[action]();
+  // Aucune action ne doit laisser une soirée incalculable (stock négatif, lot sans personne concernée).
+  for (const s of base.Soirees) verifierStock(s.id);
   return { resultat, modifies: [...modifies] };
 }
 
@@ -305,7 +437,7 @@ function entreeCalcul(base, sid) {
 // Décompte d'une soirée : soldes, stocks, virements restant dus (après ceux déjà réglés).
 function vueSoiree(base, sid) {
   const calc = calculerSoiree(entreeCalcul(base, sid));
-  const regles = base.Virements.filter(v => v.soiree_id === sid && v.etat === 'regle').map(v => ({ de: v.de_membre, a: v.a_membre, montant: Number(v.montant) }));
+  const regles = base.Virements.filter(v => v.soiree_id === sid && v.etat === 'regle').map(v => ({ id: v.id, de: v.de_membre, a: v.a_membre, montant: Number(v.montant), regle_par: v.regle_par }));
   const restant = cumulerSoldes([calc.soldes], regles);
   return { soldes: calc.soldes, resultat: calc.resultat, lots: calc.lots, regles, virements: virementsMinimaux(restant) };
 }
@@ -322,6 +454,7 @@ function vue(base, moi) {
     moi: publicMembre(moi),
     membres: base.Membres.filter(m => rang >= 2 || m.etat_acces === 'valide').map(publicMembre),
     marchandises: base.Marchandises,
+    catalogue: base.Catalogue || [],
     soirees,
     participants: base.Participants,
     lots: base.Lots,
