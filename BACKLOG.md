@@ -2,35 +2,11 @@
 
 Modifs demandées par Alex, à faire par lot. Les plus récentes en bas.
 
-**Version 1.1** = tout ce backlog, plus le correctif trouvé par la simulation (branche claude/bac-a-sable). Ordre décidé le 18/12 : bugs et affichage, puis corrections, puis navigation, puis le reste.
+Rangé le 18/12 : les points 1 à 33 sont livrés dans la 1.1 (section Fait). Ouvert = 1.2, 1.3 et plus tard.
 
 ## Ouvert
 
-1. **Croix de fermeture** en haut à droite de chaque fenêtre (saisie, règle, clôture, confirmations), sur PC. Aujourd'hui on ferme par le bouton du bas, Échap ou un clic à côté. (18/12)
-2. **Ajouter d'autres membres à une soirée**, pour qu'ils touchent une part même s'ils ne se sont pas inscrits eux-mêmes ce jour-là. Pas possible aujourd'hui : seul "Je participe" existe, chacun pour soi. (18/12)
-3. **Retirer "Ouvrir une soirée" de l'écran d'une soirée.** Il y est aujourd'hui (la spec le voulait "toujours disponible"). Le déplacer vers le menu des soirées (point 4). (18/12)
-4. **"Soirée" dans la barre du haut = menu des soirées en cours.** Aujourd'hui il ouvre directement la soirée où je participe ; la liste n'apparaît que si je ne participe à aucune. (18/12)
-5. **"Résultat provisoire" pas clair.** C'est aujourd'hui le bénéfice de toute la soirée : ventes moins le coût d'achat des unités vendues, moins les pertes. Le stock pas encore vendu n'y compte pas. Renommer et expliquer, et peut-être afficher aussi "ma part". (18/12)
-6. **Purge des vieilles soirées** : bouton qui ne propose que les soirées clôturées, entièrement réglées, sans stock reporté. À faire quand le besoin arrive. (18/12)
-7. **Connexion PC et téléphone en même temps** : prévue par le code (une session par appareil, 7 jours), mais Alex a cru voir l'inverse. À vérifier en premier, en vrai, au lancement du backlog. (18/12)
-8. **Un acheteur ne peut pas être décoché du partage de son lot.** Décidé le 18/12 : on garde 1 lot = 1 marchandise par soirée. (18/12)
-9. **Sheet lisible** : à côté de chaque `marchandise_id`, une colonne avec le nom de la marchandise ; à côté de chaque identifiant de membre, son pseudo. Colonnes remplies par le script, en lecture seule. (18/12)
-10. **Annulations illisibles** : orange sur orange. Changer la couleur des saisies annulées. (18/12)
-11. **Choix Total / Unité** : bug corrigé dans la 1.1 (après un clic, aucun choix n'était surligné). Style retenu le 18/12 : unité écrite dans le champ ("aUEC au total" / "aUEC par SCU"), titre qui change, bascule remplie en orange avec coche. POC : poc/prix-1.css et poc/prix-3.css. (18/12)
-12. **Liste des marchandises du jeu, en FR et EN.** Champ marchandise = liste déroulante où l'on choisit ou tape. Taper "Fer" ou "Iron" pointe vers la même marchandise (un seul id). Il faut une liste de référence des marchandises du jeu avec les deux noms : source à trouver (fournie par Alex ou une base communautaire). (18/12)
-13. **Vignettes explicatives (claires !)** sur les principaux éléments : boutons Achat/Vente/Perte/Butin, règle de partage, lots, virements, statuts. (18/12)
-14. **Visite guidée** au premier lancement, relançable depuis un menu. (18/12)
-23. **Filtre et recherche dans Saisies** : bascule "Mes saisies" / "Toutes les saisies", et une loupe pour chercher une saisie (marchandise, membre, lieu, montant). (18/12)
-24. **Annuler un "Réglé"** posé par erreur sur un virement (celui qui l'a marqué, ou Trésorier et plus). (18/12)
-25. **Renommer et fusionner des marchandises** : corriger une faute de frappe, fusionner deux doublons en une seule marchandise. (18/12)
-26. **Déplacer une saisie** vers un autre lot, ou changer son type (achat, vente…), via le bouton Corriger. (18/12)
-27. **Revenir sur la clôture** : rouvrir une soirée clôturée, ou changer les choix de stock (reporté ou perdu, qui le garde en soute). Réservé Trésorier et plus. (18/12)
-28. **Renommer une soirée.** (18/12)
-29. **Rappel des dettes restantes** : bandeau à l'ouverture de l'app ("Tu dois encore 75 333 aUEC à Kestrel"), et badge "reste à régler" sur les soirées clôturées concernées, dans l'Historique. Idée d'un testeur, validée par Alex. (18/12)
-30. **Ramener du stock reporté dans la soirée** : un bouton "Ramener dans cette soirée" sur chaque lot de l'encadré Stock reporté. Quand celui qui le garde en soute s'inscrit à une soirée, l'app lui propose de le ramener (sans le faire d'office). Aujourd'hui, le lot ne revient que si on choisit "Vente" puis ce lot. Idée d'un testeur. (18/12)
-31. **Quantité du stock reporté** : afficher la quantité restante (et le coût moyen) dans l'encadré Stock reporté et dans la liste de choix de la vente. Idée d'un testeur. (18/12)
-32. **Donner du volume aux vignettes** : aujourd'hui elles sont plates. Lecture retenue : les 4 grosses touches Achat/Vente/Perte/Butin et les encadrés (Lots, Saisies…). Ombre portée en couches, liseré clair en haut comme un panneau de cockpit éclairé, léger dégradé, et une touche qui "s'enfonce" quand on clique. Garder la lisibilité et le style DAWNFALL. Retenu le 18/12 : style C (rétroéclairé) pour les 4 touches, style A (cockpit) pour les encadrés, voir poc/. Animations : survol (monte, s'éclaire), appui (s'enfonce), relâche, 100 à 150 ms, réduites si l'appareil le demande. (18/12)
-33. **Logo DAWNFALL en fond** : style C retenu le 18/12 (halo en couleur en haut de page, derrière le titre et les touches, qui s'efface vers le bas). Atténuer sur téléphone pour garder "Ouverte par…" et "Clôturer" lisibles. Les encadrés restent opaques. POC : poc/fond-c.css, logo copié dans docs/img/logo-dawnfall.png. (18/12)
+**À vérifier en réel** (pas de code) : connexion PC et téléphone en même temps (point 7, correctif livré en 1.1, jamais testé en vrai).
 
 34. **Pour la 1.2 : boutons "Ramener dans cette soirée" pas alignés** dans l'encadré du stock reporté (signalé par Alex le 18/12, en réel). Faire aussi la relecture design et accessibilité complète de la 1.1 (étape de relecture de la chaîne design, pas encore faite).
 
@@ -71,17 +47,6 @@ Découpage décidé le 18/12 : **1.2** = points 34 à 43 (affichage) + 44 et 45 
       - **Supabase** : gratuit (500 Mo), mais projet mis en pause après 1 semaine sans activité. Pro = 25 $/mois sans pause.
     - **Condition si on choisit Supabase gratuit** : un déclencheur Apps Script (compte dawnfallcorp) fait une vraie lecture sur la base **chaque jour** à heure fixe. Pas tous les 20 jours ni au hasard : la pause tombe après 7 jours. Supabase précise que ce n'est pas garanti : prévoir de réveiller le projet à la main si besoin.
 
-## Propositions de Claude (revue des écrans du 18/12, validées par Alex)
-
-15. **Bug d'affichage confirmé** : le bouton "Annuler la saisie" a un texte rouge sur fond orange, illisible. Lié au point 10.
-16. **Menu sur téléphone** : "Journal" est coupé et "Membres" est caché hors de l'écran. Mettre une barre d'onglets en bas de l'écran.
-17. **Fenêtre de clôture** : le choix "Le bénéfice de sa vente ira à…" est tronqué ("Les participants de ce…"). Mettre un texte court ou les options l'une sous l'autre.
-18. **Pastilles des lots** : rien ne dit que les pastilles orange désignent ceux qui partagent le bénéfice. Ajouter un libellé "Partagent le bénéfice :". Lié au point 13.
-19. **Journal lisible** : remplacer "type : vente, lot : L00000012, montant : 55000" par "Vente de 10 SCU d'Atlasium pour 55 000 aUEC". Préciser aussi quelle saisie a été annulée.
-20. **Bouton Corriger** (validé par Alex le 18/12) : il n'existe que "Annuler". Pour corriger un prix, il faut annuler puis ressaisir. Ajouter "Corriger", qui préremplit le formulaire.
-21. **Logo** : il est chargé depuis le site dawnfall-sc.fr. Si le site change d'adresse, le logo disparaît. Le copier dans l'app (fait dans la 1.1 : docs/img/logo-dawnfall.png, il reste à brancher l'en-tête dessus). Utiliser aussi le vrai logo DAWNFALL comme icône de l'app installée sur téléphone (validé par Alex le 18/12).
-22. **Messages de confirmation** : ils s'empilent au milieu, en bas, et masquent le contenu. Les placer dans un coin, et en garder un seul à la fois.
-
 ## Fait
 
 - **Catalogue des marchandises hors du code** (18/12) : l'onglet "Catalogue" du Sheet de compta lit la base de la corpo (Sheet "DATA BASE", onglet Marchandise, colonnes A = EN, B = FR) par IMPORTRANGE. Le script l'envoie à la page. La liste du code (docs/marchandises.js) ne sert que si l'onglet est vide.
@@ -91,3 +56,41 @@ Découpage décidé le 18/12 : **1.2** = points 34 à 43 (affichage) + 44 et 45 
   - 7 : la connexion garde son jeton de sécurité dans le stockage durable du navigateur. Cause probable du problème vu par Alex sur téléphone (Discord qui rouvre un autre onglet). Non vérifié en réel : à retester sur PC et téléphone en même temps.
   - 8 : l'acheteur d'un stock reporté « bénéfice à la soirée de vente » n'est pas forcé dans le partage, comme décidé à la clôture.
   - Navigation : « Membres » devient « Gestion » (membres + marchandises).
+
+### Détail des points 1 à 33 (livrés dans la 1.1)
+
+1. **Croix de fermeture** en haut à droite de chaque fenêtre (saisie, règle, clôture, confirmations), sur PC. Aujourd'hui on ferme par le bouton du bas, Échap ou un clic à côté. (18/12)
+2. **Ajouter d'autres membres à une soirée**, pour qu'ils touchent une part même s'ils ne se sont pas inscrits eux-mêmes ce jour-là. Pas possible aujourd'hui : seul "Je participe" existe, chacun pour soi. (18/12)
+3. **Retirer "Ouvrir une soirée" de l'écran d'une soirée.** Il y est aujourd'hui (la spec le voulait "toujours disponible"). Le déplacer vers le menu des soirées (point 4). (18/12)
+4. **"Soirée" dans la barre du haut = menu des soirées en cours.** Aujourd'hui il ouvre directement la soirée où je participe ; la liste n'apparaît que si je ne participe à aucune. (18/12)
+5. **"Résultat provisoire" pas clair.** C'est aujourd'hui le bénéfice de toute la soirée : ventes moins le coût d'achat des unités vendues, moins les pertes. Le stock pas encore vendu n'y compte pas. Renommer et expliquer, et peut-être afficher aussi "ma part". (18/12)
+6. **Purge des vieilles soirées** : bouton qui ne propose que les soirées clôturées, entièrement réglées, sans stock reporté. À faire quand le besoin arrive. (18/12)
+7. **Connexion PC et téléphone en même temps** : prévue par le code (une session par appareil, 7 jours), mais Alex a cru voir l'inverse. À vérifier en premier, en vrai, au lancement du backlog. (18/12)
+8. **Un acheteur ne peut pas être décoché du partage de son lot.** Décidé le 18/12 : on garde 1 lot = 1 marchandise par soirée. (18/12)
+9. **Sheet lisible** : à côté de chaque `marchandise_id`, une colonne avec le nom de la marchandise ; à côté de chaque identifiant de membre, son pseudo. Colonnes remplies par le script, en lecture seule. (18/12)
+10. **Annulations illisibles** : orange sur orange. Changer la couleur des saisies annulées. (18/12)
+11. **Choix Total / Unité** : bug corrigé dans la 1.1 (après un clic, aucun choix n'était surligné). Style retenu le 18/12 : unité écrite dans le champ ("aUEC au total" / "aUEC par SCU"), titre qui change, bascule remplie en orange avec coche. POC : poc/prix-1.css et poc/prix-3.css. (18/12)
+12. **Liste des marchandises du jeu, en FR et EN.** Champ marchandise = liste déroulante où l'on choisit ou tape. Taper "Fer" ou "Iron" pointe vers la même marchandise (un seul id). Il faut une liste de référence des marchandises du jeu avec les deux noms : source à trouver (fournie par Alex ou une base communautaire). (18/12)
+13. **Vignettes explicatives (claires !)** sur les principaux éléments : boutons Achat/Vente/Perte/Butin, règle de partage, lots, virements, statuts. (18/12)
+14. **Visite guidée** au premier lancement, relançable depuis un menu. (18/12)
+23. **Filtre et recherche dans Saisies** : bascule "Mes saisies" / "Toutes les saisies", et une loupe pour chercher une saisie (marchandise, membre, lieu, montant). (18/12)
+24. **Annuler un "Réglé"** posé par erreur sur un virement (celui qui l'a marqué, ou Trésorier et plus). (18/12)
+25. **Renommer et fusionner des marchandises** : corriger une faute de frappe, fusionner deux doublons en une seule marchandise. (18/12)
+26. **Déplacer une saisie** vers un autre lot, ou changer son type (achat, vente…), via le bouton Corriger. (18/12)
+27. **Revenir sur la clôture** : rouvrir une soirée clôturée, ou changer les choix de stock (reporté ou perdu, qui le garde en soute). Réservé Trésorier et plus. (18/12)
+28. **Renommer une soirée.** (18/12)
+29. **Rappel des dettes restantes** : bandeau à l'ouverture de l'app ("Tu dois encore 75 333 aUEC à Kestrel"), et badge "reste à régler" sur les soirées clôturées concernées, dans l'Historique. Idée d'un testeur, validée par Alex. (18/12)
+30. **Ramener du stock reporté dans la soirée** : un bouton "Ramener dans cette soirée" sur chaque lot de l'encadré Stock reporté. Quand celui qui le garde en soute s'inscrit à une soirée, l'app lui propose de le ramener (sans le faire d'office). Aujourd'hui, le lot ne revient que si on choisit "Vente" puis ce lot. Idée d'un testeur. (18/12)
+31. **Quantité du stock reporté** : afficher la quantité restante (et le coût moyen) dans l'encadré Stock reporté et dans la liste de choix de la vente. Idée d'un testeur. (18/12)
+32. **Donner du volume aux vignettes** : aujourd'hui elles sont plates. Lecture retenue : les 4 grosses touches Achat/Vente/Perte/Butin et les encadrés (Lots, Saisies…). Ombre portée en couches, liseré clair en haut comme un panneau de cockpit éclairé, léger dégradé, et une touche qui "s'enfonce" quand on clique. Garder la lisibilité et le style DAWNFALL. Retenu le 18/12 : style C (rétroéclairé) pour les 4 touches, style A (cockpit) pour les encadrés, voir poc/. Animations : survol (monte, s'éclaire), appui (s'enfonce), relâche, 100 à 150 ms, réduites si l'appareil le demande. (18/12)
+33. **Logo DAWNFALL en fond** : style C retenu le 18/12 (halo en couleur en haut de page, derrière le titre et les touches, qui s'efface vers le bas). Atténuer sur téléphone pour garder "Ouverte par…" et "Clôturer" lisibles. Les encadrés restent opaques. POC : poc/fond-c.css, logo copié dans docs/img/logo-dawnfall.png. (18/12)
+
+Propositions de Claude (revue des écrans du 18/12, validées par Alex)
+15. **Bug d'affichage confirmé** : le bouton "Annuler la saisie" a un texte rouge sur fond orange, illisible. Lié au point 10.
+16. **Menu sur téléphone** : "Journal" est coupé et "Membres" est caché hors de l'écran. Mettre une barre d'onglets en bas de l'écran.
+17. **Fenêtre de clôture** : le choix "Le bénéfice de sa vente ira à…" est tronqué ("Les participants de ce…"). Mettre un texte court ou les options l'une sous l'autre.
+18. **Pastilles des lots** : rien ne dit que les pastilles orange désignent ceux qui partagent le bénéfice. Ajouter un libellé "Partagent le bénéfice :". Lié au point 13.
+19. **Journal lisible** : remplacer "type : vente, lot : L00000012, montant : 55000" par "Vente de 10 SCU d'Atlasium pour 55 000 aUEC". Préciser aussi quelle saisie a été annulée.
+20. **Bouton Corriger** (validé par Alex le 18/12) : il n'existe que "Annuler". Pour corriger un prix, il faut annuler puis ressaisir. Ajouter "Corriger", qui préremplit le formulaire.
+21. **Logo** : il est chargé depuis le site dawnfall-sc.fr. Si le site change d'adresse, le logo disparaît. Le copier dans l'app (fait dans la 1.1 : docs/img/logo-dawnfall.png, il reste à brancher l'en-tête dessus). Utiliser aussi le vrai logo DAWNFALL comme icône de l'app installée sur téléphone (validé par Alex le 18/12).
+22. **Messages de confirmation** : ils s'empilent au milieu, en bas, et masquent le contenu. Les placer dans un coin, et en garder un seul à la fois.
