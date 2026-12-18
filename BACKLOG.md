@@ -15,6 +15,7 @@ Modifs demandées par Alex, à faire par lot. Les plus récentes en bas.
 9. **Sheet lisible** : à côté de chaque `marchandise_id`, une colonne avec le nom de la marchandise ; à côté de chaque identifiant de membre, son pseudo. Colonnes remplies par le script, en lecture seule. (18/12)
 10. **Annulations illisibles** : orange sur orange. Changer la couleur des saisies annulées. (18/12)
 11. **Choix Total / Unité** : on ne voit pas lequel est sélectionné. Le rendre beaucoup plus visible. (18/12)
+12. **Liste des marchandises du jeu, en FR et EN.** Champ marchandise = liste déroulante où l'on choisit ou tape. Taper "Fer" ou "Iron" pointe vers la même marchandise (un seul id). Il faut une liste de référence des marchandises du jeu avec les deux noms : source à trouver (fournie par Alex ou une base communautaire). (18/12)
 
 ## Fait
 
