@@ -34,9 +34,55 @@ function preparer() {
   const qua = g.appeler('ajouterMarchandise', { nom: 'Quantainium', unite: 'SCU' }, ses.B).data.resultat.marchandise_id;
   const lq = g.appeler('saisir', { client_id: 'q1', soiree_id: s0, type: 'achat', marchandise_id: qua, quantite: 40, montant_total: 80000 }, ses.B).data.resultat.lot_id;
   g.appeler('saisir', { client_id: 'q2', soiree_id: s0, type: 'vente', lot_id: lq, quantite: 24, montant_total: 96000, membre_id: ids.A }, ses.A);
-  g.appeler('cloturer', { soiree_id: s0, stock: { [lq]: { choix: 'report', garde_par: ids.A, benefice: 'achat' } } }, ses.B);
+  const lai = g.appeler('ajouterMarchandise', { nom: 'Agricultural Supplies', unite: 'SCU' }, ses.B).data.resultat.marchandise_id;
+  const la = g.appeler('saisir', { client_id: 'q3', soiree_id: s0, type: 'achat', marchandise_id: lai, quantite: 12, montant_total: 2400 }, ses.B).data.resultat.lot_id;
+  const lh = g.appeler('saisir', { client_id: 'q4', soiree_id: s0, type: 'butin', marchandise_id: atl, quantite: 3 }, ses.C).data.resultat.lot_id;
+  g.appeler('cloturer', { soiree_id: s0, stock: { [lq]: { choix: 'report', garde_par: ids.A, benefice: 'achat' }, [la]: { choix: 'report', garde_par: ids.B, benefice: 'vente' }, [lh]: { choix: 'report', garde_par: ids.C, benefice: 'achat' } } }, ses.B);
   return { g, ses, sid };
 }
+
+
+// Mesure les alignements de la page affichée. Renvoie la liste des défauts (vide = tout est aligné).
+const mesurerAlignements = page => page.evaluate(() => {
+  const pb = [];
+  const r = e => e.getBoundingClientRect();
+  const nom = e => (e.closest('section')?.id || e.closest('section')?.querySelector('h2')?.textContent || 'main').trim().slice(0, 20);
+  const lignes = b => { const g = document.createRange(); g.selectNodeContents(b); return new Set([...g.getClientRects()].map(x => Math.round(x.top))).size; };
+  const visibles = sel => [...document.querySelectorAll(sel)].filter(e => e.offsetParent && r(e).width);
+  // 1. Boutons : texte sur une ligne, rien de coupé.
+  for (const b of visibles('main button:not(.touches button), main .bouton')) {
+    if (lignes(b) > 1) pb.push(`${nom(b)} : « ${b.textContent.trim()} » sur ${lignes(b)} lignes`);
+    if (b.scrollWidth > b.clientWidth + 1) pb.push(`${nom(b)} : « ${b.textContent.trim()} » coupé`);
+  }
+  // 2. Listes : boutons de fin de ligne au même bord droit, même largeur, sans chevaucher le texte.
+  for (const ul of visibles('main .liste')) {
+    const fins = [...ul.children].filter(li => li.offsetParent).map(li => li.lastElementChild).filter(e => e && (e.tagName === 'BUTTON' || e.classList.contains('actions')));
+    for (const f of fins) {
+      const t = f.previousElementSibling;
+      if (t) { const a = r(t), b = r(f); if (a.right > b.left + 1 && a.bottom > b.top + 1 && b.bottom > a.top + 1) pb.push(`${nom(ul)} : le bouton chevauche le texte`); }
+    }
+    if (fins.length < 2) continue;
+    const droits = fins.map(e => Math.round(r(e).right));
+    if (Math.max(...droits) - Math.min(...droits) > 1) pb.push(`${nom(ul)} : bords droits ${droits.join('/')}`);
+    const seuls = fins.filter(e => e.tagName === 'BUTTON').map(e => Math.round(r(e).width));
+    if (seuls.length > 1 && Math.max(...seuls) - Math.min(...seuls) > 1) pb.push(`${nom(ul)} : largeurs ${seuls.join('/')}`);
+    const n = fins.filter(e => e.classList.contains('actions')).map(e => [...e.children].map(c => Math.round(r(c).left)).join(','));
+    if (new Set(n).size > 1) pb.push(`${nom(ul)} : colonnes d'actions décalées ${[...new Set(n)].join(' | ')}`);
+  }
+  // 3. Bandeaux de titre : collés aux bords de leur encadré.
+  for (const h of visibles('main .bloc > h2')) {
+    const s = r(h.parentElement), a = r(h);
+    if (Math.abs(s.left - a.left) > 2 || Math.abs(s.right - a.right) > 2) pb.push(`${nom(h)} : bandeau ${Math.round(a.left)}-${Math.round(a.right)} pour un encadré ${Math.round(s.left)}-${Math.round(s.right)}`);
+  }
+  // 4. Encadrés d'une même colonne : même largeur.
+  const cols = {};
+  for (const s of visibles('main .bloc')) { const a = r(s); (cols[Math.round(a.left)] ||= []).push(Math.round(a.width)); }
+  for (const [x, l] of Object.entries(cols)) if (Math.max(...l) - Math.min(...l) > 1) pb.push(`encadrés à x=${x} : largeurs ${l.join('/')}`);
+  // 5. "Règle de partage" toujours au même bord droit.
+  const reg = visibles('main [data-act="regle"]').map(b => Math.round(r(b).right));
+  if (reg.length > 1 && Math.max(...reg) - Math.min(...reg) > 1) pb.push(`Règle de partage : bords droits ${reg.join('/')}`);
+  return pb;
+});
 
 const etapes = [];
 async function etape(nom, f) {
@@ -184,6 +230,35 @@ async function etape(nom, f) {
       if (SORTIE) await tel.screenshot({ path: `${SORTIE}/tel-${route.split('/')[1]}.png`, fullPage: true });
     }
     assert.deepEqual(tel.erreurs, []);
+  });
+
+
+  await etape('Alignements : boutons, listes, bandeaux et encadrés, PC et téléphone', async () => {
+    const defauts = [];
+    for (const [nomEcran, p] of [['PC', pc], ['téléphone', tel]]) {
+      for (const route of ['#/soiree/' + sid, '#/solde', '#/historique', '#/journal', '#/gestion']) {
+        await p.goto(ORIGINE + route);
+        await p.waitForSelector('main h1');
+        for (const d of await mesurerAlignements(p)) defauts.push(`${nomEcran} ${route.split('/')[1]} : ${d}`);
+      }
+      // Fenêtres : saisie, règle de partage, clôture.
+      await p.goto(ORIGINE + '#/soiree/' + sid);
+      await p.waitForSelector('.touches');
+      for (const [ouvrirF, fichier] of [['.touches button >> nth=0', 'saisie'], ['[data-act="regle"] >> nth=0', 'regle'], ['[data-act="cloturer"]', 'cloture']]) {
+        await p.click(ouvrirF);
+        await p.waitForSelector('dialog[open]');
+        await p.waitForTimeout(250);
+        const trop = await p.evaluate(() => { const d = document.querySelector('dialog[open]'); const w = d.getBoundingClientRect().right; return [...d.querySelectorAll('*')].filter(e => e.getBoundingClientRect().right > w + 1).map(e => e.tagName + '.' + e.className).slice(0, 3); });
+        if (trop.length) defauts.push(`${nomEcran} fenêtre ${fichier} : déborde ${trop.join(', ')}`);
+        const champs = await p.$$eval('dialog[open] input:not([type=radio]):not([type=checkbox]):not([type=hidden]), dialog[open] select', l => l.filter(e => e.offsetParent).map(e => Math.round(e.getBoundingClientRect().width)));
+        if (fichier === 'saisie' && champs.length > 1 && nomEcran === 'téléphone' && Math.max(...champs) - Math.min(...champs) > 1) defauts.push(`téléphone fenêtre saisie : largeurs des champs ${champs.join('/')}`);
+        if (SORTIE) await p.screenshot({ path: `${SORTIE}/${nomEcran === 'PC' ? 'pc' : 'tel'}-fenetre-${fichier}.png` });
+        await p.keyboard.press('Escape');
+        await p.waitForSelector('dialog[open]', { state: 'detached', timeout: 2000 }).catch(() => {});
+        if (await p.$('dialog[open]')) defauts.push(`${nomEcran} fenêtre ${fichier} : Échap ne la ferme pas`);
+      }
+    }
+    assert.deepEqual(defauts, [], '\n' + defauts.join('\n'));
   });
 
   await browser.close();

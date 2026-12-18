@@ -24,7 +24,7 @@ Affichage
 - En-tête "Stock reporté" sur une ligne (point 42). Journal groupé par jour (point 43).
 
 Tests
-- Nouveau test rapide (`npm run rapide`, environ 10 secondes) : affichage immédiat, file d'envoi, coupure réseau, refus du serveur, double clic, mesures, accessibilité, débordement sur téléphone.
+- Nouveau test rapide (`npm run rapide`, environ 10 secondes) : affichage immédiat, file d'envoi, coupure réseau, refus du serveur, double clic, mesures, accessibilité, débordement et alignements sur PC et téléphone (boutons sur une ligne, bords droits, bandeaux, fenêtres, Échap).
 
 ## 1.1 (18/12/2026, [PR 4](https://github.com/AlexMic1/dawnfall-compta/pull/4))
 

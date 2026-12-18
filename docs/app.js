@@ -305,7 +305,7 @@ function vueSoiree(idDemande) {
         ${vueReportes(s, gestion)}
       </div>
       <div>
-        <section class="bloc" id="virements"><h2><span>Qui vire combien à qui${bulle('Qui vire combien à qui', AIDE.virements)}</span> ${dec.virements.length ? html`<button class="discret" data-act="recap">Copier le récap</button>` : ''}</h2>${vueDecompte(s)}</section>
+        <section class="bloc" id="virements"><h2><span>Qui vire combien à qui${bulle('Qui vire combien à qui', AIDE.virements)}</span> ${dec.virements.length ? html`<button class="discret" data-act="recap" aria-label="Copier le récap pour Discord">Copier<span class="long"> le récap</span></button>` : ''}</h2>${vueDecompte(s)}</section>
         <section class="bloc" id="saisies"><h2><span>Saisies <small>${mouvementsDe(s.id).filter(m => m.etat === 'actif').length}</small>${bulle('Saisies', AIDE.saisies)}</span></h2>
           ${vueSaisies(s)}
         </section>
