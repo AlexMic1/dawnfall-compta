@@ -10,6 +10,8 @@ Rangé le 18/12 : les points 1 à 33 sont livrés dans la 1.1 (section Fait). Ou
 
 51. **Écran de chargement DAWNFALL au lancement** (demandé par Alex le 18/12) : à la place des encadrés vides qui s'affichent pendant le premier chargement, un écran plein avec le logo DAWNFALL, "Compta" et un indicateur discret. Il disparaît en fondu dès que les données arrivent. Si le chargement échoue, il laisse la place au message d'erreur avec "Réessayer". Pas d'animation si l'appareil demande à les réduire. Côté page seulement. Les rechargements suivants (toutes les 30 s, après une action) gardent l'affichage actuel, sans écran plein.
 
+52. **Messages d'erreur précis à la connexion** (demandé par Alex le 19/12, après l'échec d'un membre sur iPhone) : quand l'appel à Google échoue au retour de Discord, ne plus afficher "Pas de réseau" (trompeur : le réseau marche) mais "Ton appareil n'arrive pas à joindre le serveur de l'app", avec les pistes : changer de réseau (Wi-Fi / 4G), couper VPN, bloqueur ou DNS filtrant ; sur iPhone, Relais privé iCloud, "Limiter le suivi de l'adresse IP", bloqueurs Safari, mode Isolement. Réessayer une fois tout seul avant d'afficher l'erreur. Si la page est ouverte dans le navigateur intégré de Discord, conseiller de l'ouvrir dans le vrai navigateur. Côté page seulement. Cause exacte du cas iPhone du 19/12 non confirmée : le script répondait bien ce soir-là (testé par Claude).
+
 ### Réactivité (demandé par Alex le 18/12 : "c'est bien mais c'est LENT")
 
 **1.3** = points 46 à 48, choisis selon la mesure du point 44 (livrée en 1.2 : Gestion > Temps de réponse). Script à recoller.
