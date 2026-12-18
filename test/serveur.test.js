@@ -98,3 +98,11 @@ test('V2 : un onglet qui rétrécit (fusion) ne garde pas de vieille ligne', () 
   assert.equal(g.feuilles.Marchandises.getLastRow(), 2);
   assert.equal(g.appeler('etat', {}, sa).data.marchandises.length, 1);
 });
+
+test('catalogue : l\'onglet Catalogue (base de la corpo) est envoyé à la page, en-têtes et erreurs ignorés', () => {
+  const g = fauxGoogle({ serveurs: [{ id: 'dawnfall' }] });
+  const sa = g.appeler('connexion', { code: 'A' }).data.session;
+  assert.deepEqual(g.appeler('etat', {}, sa).data.catalogue, []); // pas d'onglet : la page garde sa liste de secours
+  g.SpreadsheetApp.getActiveSpreadsheet().insertSheet('Catalogue').getRange(1, 1, 4, 2).setValues([['EN', 'FR'], ['Iron', 'Fer'], ['Agricium', 'Agricium'], ['', '']]);
+  assert.deepEqual(g.appeler('etat', {}, sa).data.catalogue, [['Iron', 'Fer'], ['Agricium', 'Agricium']]);
+});

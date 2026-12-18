@@ -164,7 +164,18 @@ function chargerBase() {
     const pos = colonnes.map(c => entete.indexOf(c));
     base[nom] = f.getRange(2, 1, n, largeur).getValues().map(l => Object.fromEntries(colonnes.map((c, i) => [c, pos[i] < 0 ? '' : String(l[pos[i]])])));
   }
+  base.Catalogue = lireCatalogue(ss);
   return base;
+}
+
+// Onglet facultatif "Catalogue" : colonne A = nom anglais, colonne B = nom français.
+// Il est rempli par une formule IMPORTRANGE depuis la base de la corpo. Le script ne fait que le lire.
+function lireCatalogue(ss) {
+  const f = ss.getSheetByName('Catalogue');
+  if (!f || !f.getLastRow()) return [];
+  return f.getRange(1, 1, f.getLastRow(), 2).getValues()
+    .map(([en, fr]) => [String(en).trim(), String(fr).trim()])
+    .filter(([en]) => en && en !== 'EN' && en !== 'Marchandise' && !en.startsWith('#'));
 }
 
 // Réécrit les onglets modifiés (en-tête compris). Le journal ne fait qu'ajouter des lignes.

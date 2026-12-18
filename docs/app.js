@@ -48,12 +48,14 @@ function distance(a, b) {
 
 // ---------- Données ----------
 
-const CATALOGUE = window.MARCHANDISES || [];
+// Catalogue du jeu : l'onglet "Catalogue" du Sheet (base de la corpo) fait foi. La liste du code ne sert que s'il est vide.
+const SECOURS = window.MARCHANDISES || [];
+const catalogue = () => (E() && E().catalogue || []).length ? E().catalogue.map(([nom, alias]) => ({ nom, alias })) : SECOURS;
 const noms = m => [m.nom, ...String(m.alias || '').split(',').map(a => a.trim()).filter(Boolean)];
 // Même règle que le serveur : un nom ou un de ses autres noms (anglais, français), sans tenir compte des accents ni des majuscules.
 const trouverMarchandise = nom => { const n = normaliser(nom); return n ? E().marchandises.find(m => noms(m).some(x => normaliser(x) === n)) : null; };
-const trouverCatalogue = nom => { const n = normaliser(nom); return n ? CATALOGUE.find(c => noms(c).some(x => normaliser(x) === n)) : null; };
-const listeMarchandises = () => [...new Set([...E().marchandises.flatMap(noms), ...CATALOGUE.flatMap(noms)])].sort((a, b) => a.localeCompare(b, 'fr'));
+const trouverCatalogue = nom => { const n = normaliser(nom); return n ? catalogue().find(c => noms(c).some(x => normaliser(x) === n)) : null; };
+const listeMarchandises = () => [...new Set([...E().marchandises.flatMap(noms), ...catalogue().flatMap(noms)])].sort((a, b) => a.localeCompare(b, 'fr'));
 
 const E = () => S.etat;
 const moi = () => E().moi;

@@ -45,6 +45,8 @@ Modifs demandées par Alex, à faire par lot. Les plus récentes en bas.
 
 ## Fait
 
+- **Catalogue des marchandises hors du code** (18/12) : l'onglet "Catalogue" du Sheet de compta lit la base de la corpo (Sheet "DATA BASE", onglet Marchandise, colonnes A = EN, B = FR) par IMPORTRANGE. Le script l'envoie à la page. La liste du code (docs/marchandises.js) ne sert que si l'onglet est vide.
+
 - **V2 (PR à fusionner)** : les 33 points ci-dessus, plus le correctif de la simulation. Détail des choix :
   - 12 : liste de 159 marchandises tirée du wiki communautaire starcitizen.tools. Nom anglais affiché, nom français reconnu à la saisie. Les traductions françaises sont des propositions de Claude, à valider par Alex (fichier `docs/marchandises.js`).
   - 7 : la connexion garde son jeton de sécurité dans le stockage durable du navigateur. Cause probable du problème vu par Alex sur téléphone (Discord qui rouvre un autre onglet). Non vérifié en réel : à retester sur PC et téléphone en même temps.

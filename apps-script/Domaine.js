@@ -454,6 +454,7 @@ function vue(base, moi) {
     moi: publicMembre(moi),
     membres: base.Membres.filter(m => rang >= 2 || m.etat_acces === 'valide').map(publicMembre),
     marchandises: base.Marchandises,
+    catalogue: base.Catalogue || [],
     soirees,
     participants: base.Participants,
     lots: base.Lots,
