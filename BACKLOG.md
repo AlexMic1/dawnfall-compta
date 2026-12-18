@@ -38,7 +38,7 @@ Modifs demandées par Alex, à faire par lot. Les plus récentes en bas.
 18. **Pastilles des lots** : rien ne dit que les pastilles orange désignent ceux qui partagent le bénéfice. Ajouter un libellé "Partagent le bénéfice :". Lié au point 13.
 19. **Journal lisible** : remplacer "type : vente, lot : L00000012, montant : 55000" par "Vente de 10 SCU d'Atlasium pour 55 000 aUEC". Préciser aussi quelle saisie a été annulée.
 20. **Bouton Corriger** (validé par Alex le 18/12) : il n'existe que "Annuler". Pour corriger un prix, il faut annuler puis ressaisir. Ajouter "Corriger", qui préremplit le formulaire.
-21. **Logo** : il est chargé depuis le site dawnfall-sc.fr. Si le site change d'adresse, le logo disparaît. Le copier dans l'app.
+21. **Logo** : il est chargé depuis le site dawnfall-sc.fr. Si le site change d'adresse, le logo disparaît. Le copier dans l'app. Utiliser aussi le vrai logo DAWNFALL comme icône de l'app installée sur téléphone (validé par Alex le 18/12).
 22. **Messages de confirmation** : ils s'empilent au milieu, en bas, et masquent le contenu. Les placer dans un coin, et en garder un seul à la fois.
 
 ## Fait
