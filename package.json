@@ -1,5 +1,5 @@
 {
   "name": "dawnfall-compta",
   "private": true,
-  "scripts": { "test": "node --test test/*.test.js" }
+  "scripts": { "test": "node --test test/*.test.js", "rapide": "node test/rapide.js" }
 }

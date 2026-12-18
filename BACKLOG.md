@@ -8,6 +8,25 @@ Rangé le 18/12 : les points 1 à 33 sont livrés dans la 1.1 (section Fait). Ou
 
 **À vérifier en réel** (pas de code) : connexion PC et téléphone en même temps (point 7, correctif livré en 1.1, jamais testé en vrai).
 
+### Réactivité (demandé par Alex le 18/12 : "c'est bien mais c'est LENT")
+
+**1.3** = points 46 à 48, choisis selon la mesure du point 44 (livrée en 1.2 : Gestion > Temps de réponse). Script à recoller.
+
+46. **(1.3) Lecture du Sheet en un seul passage, avec un cache** de 1 à 2 minutes vidé à chaque écriture (script à recoller).
+47. **(1.3) N'écrire que les lignes qui changent**, au lieu de réécrire des onglets entiers (script à recoller).
+48. **(1.3) Réponse plus légère** : catalogue gardé dans le navigateur, journal envoyé seulement sur l'écran Journal (script à recoller).
+49. **Plus tard, seulement si 44 à 48 ne suffisent pas** : changer de socle (Firebase ou Supabase). Refonte du serveur.
+    - Comparatif du 18/12 (tarifs vérifiés ce jour-là, à revérifier avant de choisir) :
+      - **Firebase** : gratuit (1 Go, 50 000 lectures et 20 000 écritures par jour), pas de mise en pause. Mais les fonctions serveur, nécessaires pour le secret Discord, exigent le plan Blaze avec carte bancaire (facture à l'usage, sans doute nulle pour nous). Préférence de Claude si on change.
+      - **Supabase** : gratuit (500 Mo), mais projet mis en pause après 1 semaine sans activité. Pro = 25 $/mois sans pause.
+    - **Condition si on choisit Supabase gratuit** : un déclencheur Apps Script (compte dawnfallcorp) fait une vraie lecture sur la base **chaque jour** à heure fixe. Pas tous les 20 jours ni au hasard : la pause tombe après 7 jours. Supabase précise que ce n'est pas garanti : prévoir de réveiller le projet à la main si besoin.
+
+## Fait
+
+- **Version 1.2 (18/12)** : points 34 à 45 et 50, côté page. Détail ci-dessous.
+
+### Détail des points 34 à 45 et 50 (livrés dans la 1.2)
+
 34. **Pour la 1.2 : boutons "Ramener dans cette soirée" pas alignés** dans l'encadré du stock reporté (signalé par Alex le 18/12, en réel). Faire aussi la relecture design et accessibilité complète de la 1.1 (étape de relecture de la chaîne design, pas encore faite).
 
 ### Relecture design et accessibilité de la 1.1 (18/12, démo à 6 membres, 4 lots reportés, 22 saisies, PC 1280 px et téléphone 375 px)
@@ -32,22 +51,8 @@ Vérifié sans défaut : contrastes des textes (scan automatique WCAG AA), focus
 50. **Titres des encadrés peu distincts du contenu** (Participants, Lots, Stock reporté…). **Retenu le 18/12 : variante A** (POC `poc/titres-commun.css` + `poc/titres-a.css`, captures dans les fichiers du projet `dawnfall-compta/poc-titres/`) : bandeau d'en-tête un peu plus clair, filet orange à gauche, titre 20 px gras, compteur à droite ; noms de lots un cran en dessous (15 px). (1.2)
     - **Défilement** : sur PC, Lots, Saisies et Stock reporté ont une hauteur limitée et défilent à l'intérieur, titre collé en haut. Sur téléphone, pas de défilement interne : listes coupées à 10 lignes + "Voir plus" (avec le point 38).
 
-### Réactivité (demandé par Alex le 18/12 : "c'est bien mais c'est LENT")
-
-Découpage décidé le 18/12 : **1.2** = points 34 à 43 (affichage) + 44 et 45 (côté page, rien à recoller). **1.3** = points 46 à 48, choisis selon la mesure du point 44 (script à recoller).
-
 44. **(1.2) Mesurer d'abord** : relevé discret du temps de chaque appel (réseau, script, lecture du Sheet, écriture). Alex l'utilise une soirée, puis on choisit.
 45. **(1.2) Affichage immédiat** : la saisie apparaît tout de suite, marquée "envoi…", puis se confirme ou s'annule avec un message. Côté page seulement.
-46. **(1.3) Lecture du Sheet en un seul passage, avec un cache** de 1 à 2 minutes vidé à chaque écriture (script à recoller).
-47. **(1.3) N'écrire que les lignes qui changent**, au lieu de réécrire des onglets entiers (script à recoller).
-48. **(1.3) Réponse plus légère** : catalogue gardé dans le navigateur, journal envoyé seulement sur l'écran Journal (script à recoller).
-49. **Plus tard, seulement si 44 à 48 ne suffisent pas** : changer de socle (Firebase ou Supabase). Refonte du serveur.
-    - Comparatif du 18/12 (tarifs vérifiés ce jour-là, à revérifier avant de choisir) :
-      - **Firebase** : gratuit (1 Go, 50 000 lectures et 20 000 écritures par jour), pas de mise en pause. Mais les fonctions serveur, nécessaires pour le secret Discord, exigent le plan Blaze avec carte bancaire (facture à l'usage, sans doute nulle pour nous). Préférence de Claude si on change.
-      - **Supabase** : gratuit (500 Mo), mais projet mis en pause après 1 semaine sans activité. Pro = 25 $/mois sans pause.
-    - **Condition si on choisit Supabase gratuit** : un déclencheur Apps Script (compte dawnfallcorp) fait une vraie lecture sur la base **chaque jour** à heure fixe. Pas tous les 20 jours ni au hasard : la pause tombe après 7 jours. Supabase précise que ce n'est pas garanti : prévoir de réveiller le projet à la main si besoin.
-
-## Fait
 
 - **Catalogue des marchandises hors du code** (18/12) : l'onglet "Catalogue" du Sheet de compta lit la base de la corpo (Sheet "DATA BASE", onglet Marchandise, colonnes A = EN, B = FR) par IMPORTRANGE. Le script l'envoie à la page. La liste du code (docs/marchandises.js) ne sert que si l'onglet est vide.
 

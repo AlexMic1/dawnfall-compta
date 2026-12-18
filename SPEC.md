@@ -95,13 +95,15 @@ L'app marche sur PC (deuxième écran en jeu) et sur téléphone. Sur téléphon
 
 1. **Connexion** : "Se connecter avec Discord".
 2. **Soirées** (accueil) : les soirées ouvertes, avec "Ouvrir une soirée". Un bandeau rappelle les virements que je dois encore.
-3. **Soirée** : retour aux soirées, Renommer, Clôturer (ou Rouvrir). Quatre grosses touches : Achat, Vente, Perte, Butin. Bénéfice de la soirée et ma part. Participants, avec "Ajouter un membre". Lots avec "Partagent le bénéfice :" et pastilles par personne (acheteurs verrouillés). Stock reporté. Qui vire combien à qui, avec Réglé et "Pas réglé en fait". Saisies : filtre Toutes / Mes saisies, recherche, Corriger, Annuler.
+3. **Soirée** : retour aux soirées, Renommer, Clôturer (ou Rouvrir). Quatre grosses touches : Achat, Vente, Perte, Butin. Bénéfice de la soirée et ma part. Participants, avec "Ajouter un membre". Lots avec "Partagent le bénéfice :" et pastilles par personne (acheteurs verrouillés). Stock reporté. Qui vire combien à qui, avec Réglé et "Pas réglé en fait". Saisies : filtre Toutes / Mes saisies, recherche, Corriger, Annuler. Chaque encadré a un bandeau d'en-tête (filet orange, compteur à droite). Sur PC, Lots, Saisies et Stock reporté défilent à l'intérieur, titre collé en haut. Sur téléphone, les saisies s'arrêtent à 10, puis "Voir plus". À la clôture, "Même choix pour tous les lots".
 4. **Saisie** : marchandise (liste du catalogue, FR ou EN), quantité, prix en total ou par unité (bascule et unité écrite dans le champ), qui a payé ou encaissé, lieu facultatif. Pour une vente, choix du lot avec son stock.
 5. **Mon solde** : ce que je dois et ce qu'on me doit, toutes soirées confondues. Trésoriers et Admins voient tout le monde.
 6. **Historique** : soirées passées, badge "Reste à régler", bouton Purger (Admin).
-7. **Journal** : chaque action en phrase lisible, avec auteur et heure.
-8. **Gestion** (Trésorier, Admin) : demandes d'accès, membres et statuts, marchandises (renommer, fusionner).
+7. **Journal** : chaque action en phrase lisible, avec auteur et heure, groupée par jour.
+8. **Gestion** (Trésorier, Admin) : demandes d'accès, membres et statuts, marchandises (renommer, fusionner). En bas, "Temps de réponse" : les 200 derniers appels mesurés sur cet appareil (médiane, lent, échecs), avec Copier et Effacer.
 9. **Aide** : bulles d'explication sur les éléments principaux, et une visite guidée au premier passage, relançable avec le bouton "?".
+
+Sur téléphone, les tableaux (soldes, historique, membres, marchandises, journal) s'affichent en cartes, une par ligne.
 
 Montants rapides : l'app comprend "1.7M", "250k", "1 761 000". Bouton "Copier le récap" pour Discord. App installable sur l'écran d'accueil, avec le logo DAWNFALL comme icône.
 
@@ -127,11 +129,12 @@ Mise en service et mise à jour du script : [DEPLOIEMENT.md](DEPLOIEMENT.md). É
 1. Une écriture à la fois (verrou). Le serveur revérifie tout avant d'écrire : droits, soirée ouverte, stock suffisant.
 2. Chaque saisie porte un identifiant unique : un double clic ne crée pas deux lignes.
 3. Rien ne s'efface, sauf la purge : annuler marque la ligne "annulée", elle reste au journal.
-4. La page recharge après chaque action, et toutes les 30 secondes si l'onglet est affiché.
-5. Retirer l'accès à un membre bloque sa connexion mais garde ses lignes et son solde.
-6. Tout texte qui commence par = + − ou @ est neutralisé avant d'être écrit dans le Sheet.
-7. Sauvegarde : l'historique des versions du Google Sheet. Il n'y a pas de copie automatique, car le script n'a accès qu'à ce fichier.
-8. Risques restants : vol du compte Google corpo (à protéger par la validation en deux étapes), erreur dans le code (couverte par les tests automatiques et la simulation de soirées aléatoires).
+4. **Affichage immédiat** : une nouvelle saisie apparaît tout de suite, marquée "envoi…", puis se confirme. Les envois partent un par un, dans l'ordre. En cas d'échec, la ligne reste avec "Réessayer" (et "Modifier" si le serveur a refusé). Une coupure réseau ne propose pas "Modifier" : la saisie a pu arriver, et "Réessayer" ne crée pas de doublon grâce à son identifiant. Quitter la page avec un envoi en cours déclenche un avertissement. Les corrections restent bloquantes (on attend la réponse).
+5. La page recharge après chaque action, et toutes les 30 secondes si l'onglet est affiché, sauf pendant un envoi.
+6. Retirer l'accès à un membre bloque sa connexion mais garde ses lignes et son solde.
+7. Tout texte qui commence par = + − ou @ est neutralisé avant d'être écrit dans le Sheet.
+8. Sauvegarde : l'historique des versions du Google Sheet. Il n'y a pas de copie automatique, car le script n'a accès qu'à ce fichier.
+9. Risques restants : vol du compte Google corpo (à protéger par la validation en deux étapes), erreur dans le code (couverte par les tests automatiques, la simulation de soirées aléatoires et le test rapide `npm run rapide`).
 
 ## 8. Hors périmètre
 

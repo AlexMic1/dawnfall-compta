@@ -65,8 +65,9 @@ a { color: var(--orange-clair); }
   .aide-tour { margin-left: auto; }
   /* backdrop-filter ferait de la barre le repère de la barre d'onglets : on l'enlève sur téléphone */
   .barre { backdrop-filter: none; background: var(--fond); }
-  .liste li { flex-wrap: wrap; }
-  .liste li > .actions, .liste li > button { margin-left: auto; }
+  /* Une ligne avec plusieurs boutons les passe dessous, à droite. Un seul bouton reste sur la ligne. */
+  .liste li:has(> .actions) { flex-wrap: wrap; }
+  .liste li > .actions { margin-left: auto; }
   main { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
   #toasts { right: 12px; left: 12px; width: auto; bottom: calc(72px + env(safe-area-inset-bottom)); }
 }
@@ -133,8 +134,20 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 1px 0 rgba(0, 0, 0, .5), 0 8px 18px rgba(0, 0, 0, .35);
 }
 .bloc + .bloc { margin-top: 16px; }
-.bloc > h2 { margin-bottom: 12px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.bloc > h2 small { font: 400 13px var(--corps); color: var(--texte-2); }
+/* Titre d'encadré (point 50, variante A) : bandeau un peu plus clair, filet orange à gauche */
+.bloc > h2 {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  margin: -16px -16px 14px; padding: 12px 16px 11px 13px; font-size: 20px; font-weight: 700; letter-spacing: .02em;
+  background: linear-gradient(180deg, #232A34, #1D232B); border-left: 3px solid var(--orange); border-bottom: 1px solid var(--bord);
+  border-radius: var(--r) var(--r) 0 0;
+}
+.bloc > h2 small { font: 500 13px var(--corps); color: var(--texte-2); }
+.carte-soiree h3, .lot-tete h3 { font-size: 15px; font-weight: 600; }
+/* Sur PC, les longues listes défilent dans leur encadré, le titre reste visible */
+@media (min-width: 901px) {
+  #lots, #saisies, #reportes { max-height: 600px; overflow-y: auto; overscroll-behavior: contain; }
+  #lots > h2, #saisies > h2, #reportes > h2 { position: sticky; top: -16px; z-index: 2; }
+}
 .vide { color: var(--texte-2); padding: 8px 0; }
 .vide strong { color: var(--texte); display: block; font-weight: 500; }
 
@@ -172,6 +185,23 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .liste li:first-child { border-top: 0; }
 .liste .meta { color: var(--texte-2); font-size: 13px; }
 .liste .annule { opacity: 0.45; text-decoration: line-through; }
+/* Saisie : texte et montant sur la première ligne, détails dessous */
+.liste .corps { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.liste .l1 { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.liste .l1 > .montant { flex-shrink: 0; }
+.liste li > span:first-child { min-width: 0; }
+/* Boutons de fin de ligne : jamais coupés, toujours à droite */
+.liste li > button, .liste li > .actions button { white-space: nowrap; flex-shrink: 0; }
+#reportes .liste li > button { min-width: 15em; }
+@media (max-width: 640px) { #reportes .liste li > button { min-width: 0; } .long { display: none; } }
+/* Saisie en cours d'envoi, ou en échec */
+.attente .meta { font-style: italic; }
+.attente.envoi { opacity: .7; }
+.attente.envoi .meta::after { content: ''; display: inline-block; width: 10px; height: 10px; margin-left: 6px; border: 2px solid var(--texte-2); border-top-color: transparent; border-radius: 50%; animation: tourne 800ms linear infinite; vertical-align: -1px; }
+.attente.echec { box-shadow: inset 3px 0 0 var(--dette); padding-left: 8px; }
+.attente.echec .meta { color: var(--dette); }
+@keyframes tourne { to { transform: rotate(360deg); } }
+button.plus { width: 100%; margin-top: 8px; }
 .nouveau { animation: entrer var(--m200) var(--ease-out); }
 @keyframes entrer { from { opacity: 0; transform: translateY(-4px); } }
 
@@ -181,6 +211,30 @@ td { padding: 9px 6px; border-bottom: 1px solid var(--bord); vertical-align: mid
 td select { width: auto; min-height: 36px; padding: 6px 10px; }
 td.n, th.n { text-align: right; }
 .defile { overflow-x: auto; }
+/* Journal groupé par jour */
+tr.jour th { padding-top: 16px; color: var(--texte); font-weight: 600; text-transform: none; }
+tr.jour:first-child th { padding-top: 6px; }
+td.heure { white-space: nowrap; color: var(--texte-2); }
+/* Téléphone : chaque ligne de tableau devient une carte */
+@media (max-width: 640px) {
+  table.empile thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  table.empile, table.empile tbody { display: block; }
+  table.empile tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--bord); }
+  table.empile td { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 3px 0; border: 0; text-align: right; }
+  table.empile td::before { content: attr(data-label); color: var(--texte-2); font-size: 13px; text-align: left; }
+  table.empile td:not([data-label])::before { content: none; }
+  table.empile td.titre-carte { font-weight: 600; text-align: left; }
+  table.empile td.fin-carte { justify-content: flex-end; }
+  table.empile td.fin-carte:empty { display: none; }
+  table.empile tr.jour { padding: 14px 0 2px; border: 0; }
+  table.empile tr.jour th { display: block; padding: 0; border: 0; }
+  table.journal td { display: inline; padding: 0; }
+  table.journal td.heure::after { content: ' · '; }
+  table.journal td.qui { font-weight: 600; }
+  table.journal td.quoi::before { content: ' : '; color: var(--texte-2); }
+  table.journal td.detail { display: block; margin-top: 2px; text-align: left; }
+  .defile:has(> table.empile) { overflow: visible; }
+}
 
 /* Formulaires */
 label { display: block; font-size: 13px; color: var(--texte-2); margin-bottom: 6px; }
@@ -194,6 +248,8 @@ input, select, textarea {
 input:focus, select:focus { border-color: var(--orange); outline: none; box-shadow: 0 0 0 2px rgba(232, 93, 26, 0.25); }
 input[aria-invalid="true"] { border-color: var(--dette); }
 .ligne-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ligne-2 > :only-child { grid-column: 1 / -1; }
+@media (max-width: 640px) { .ligne-2 { grid-template-columns: 1fr; } }
 /* Total / par unité : le choix actif est plein orange, avec une coche, et l'unité est écrite dans le champ */
 .prix-tete { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 .prix-tete label { margin: 0; color: var(--texte); font-weight: 600; font-size: 14px; }
@@ -281,7 +337,10 @@ dialog h2 { padding-right: 44px; }
 .aide-tour { min-height: 36px; width: 36px; padding: 0; border-radius: 999px; border-color: var(--bord); font: 700 16px var(--titre); }
 
 /* Pastilles de lot : un libellé dit à quoi elles servent */
-.puces-titre { font-size: 12px; color: var(--texte-2); width: 100%; margin-bottom: 2px; }
+.puces-titre { font-size: 12px; color: var(--texte-2); }
+.puces-tete { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 8px 0 4px; }
+.puces-tete .discret { min-height: 32px; padding: 4px 8px; }
+.toast-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 
 /* Petites étiquettes d'état */
 .badge { display: inline-block; font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--bord); color: var(--texte-2); white-space: nowrap; }
