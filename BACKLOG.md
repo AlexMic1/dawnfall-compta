@@ -11,8 +11,10 @@ Modifs demandées par Alex, à faire par lot. Les plus récentes en bas.
 5. **"Résultat provisoire" pas clair.** C'est aujourd'hui le bénéfice de toute la soirée : ventes moins le coût d'achat des unités vendues, moins les pertes. Le stock pas encore vendu n'y compte pas. Renommer et expliquer, et peut-être afficher aussi "ma part". (18/12)
 6. **Purge des vieilles soirées** : bouton qui ne propose que les soirées clôturées, entièrement réglées, sans stock reporté. À faire quand le besoin arrive. (18/12)
 7. **Connexion PC et téléphone en même temps** : prévue par le code (une session par appareil, 7 jours), mais Alex a cru voir l'inverse. À vérifier en premier, en vrai, au lancement du backlog. (18/12)
-8. **Le propriétaire du lot doit compter dans le partage du bénéfice.** Aujourd'hui la règle de partage ne liste que les personnes cochées ON sur le lot. Sens exact de "propriétaire" à confirmer avec Alex (celui qui a acheté ? celui qui garde le stock ?). (18/12)
+8. **Les acheteurs comptent toujours dans le partage du bénéfice.** Propriétaire = celui qui a acheté (confirmé par Alex le 18/12). Chaque acheteur d'un lot doit apparaître dans la règle de partage, même s'il est décoché ou pas inscrit à la soirée. (18/12)
 9. **Sheet lisible** : à côté de chaque `marchandise_id`, une colonne avec le nom de la marchandise ; à côté de chaque identifiant de membre, son pseudo. Colonnes remplies par le script, en lecture seule. (18/12)
+10. **Annulations illisibles** : orange sur orange. Changer la couleur des saisies annulées. (18/12)
+11. **Choix Total / Unité** : on ne voit pas lequel est sélectionné. Le rendre beaucoup plus visible. (18/12)
 
 ## Fait
 
