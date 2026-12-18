@@ -63,6 +63,10 @@ Découpage décidé le 18/12 : **1.2** = points 34 à 43 (affichage) + 44 et 45 
 47. **(1.3) N'écrire que les lignes qui changent**, au lieu de réécrire des onglets entiers (script à recoller).
 48. **(1.3) Réponse plus légère** : catalogue gardé dans le navigateur, journal envoyé seulement sur l'écran Journal (script à recoller).
 49. **Plus tard, seulement si 44 à 48 ne suffisent pas** : changer de socle (Firebase ou Supabase). Refonte du serveur.
+    - Comparatif du 18/12 (tarifs vérifiés ce jour-là, à revérifier avant de choisir) :
+      - **Firebase** : gratuit (1 Go, 50 000 lectures et 20 000 écritures par jour), pas de mise en pause. Mais les fonctions serveur, nécessaires pour le secret Discord, exigent le plan Blaze avec carte bancaire (facture à l'usage, sans doute nulle pour nous). Préférence de Claude si on change.
+      - **Supabase** : gratuit (500 Mo), mais projet mis en pause après 1 semaine sans activité. Pro = 25 $/mois sans pause.
+    - **Condition si on choisit Supabase gratuit** : un déclencheur Apps Script (compte dawnfallcorp) fait une vraie lecture sur la base **chaque jour** à heure fixe. Pas tous les 20 jours ni au hasard : la pause tombe après 7 jours. Supabase précise que ce n'est pas garanti : prévoir de réveiller le projet à la main si besoin.
 
 ## Propositions de Claude (revue des écrans du 18/12, validées par Alex)
 
