@@ -2,7 +2,7 @@
 
 Modifs demandées par Alex, à faire par lot. Les plus récentes en bas.
 
-**V2** = tout ce backlog, plus le correctif trouvé par la simulation (branche claude/bac-a-sable). Ordre décidé le 18/12 : bugs et affichage, puis corrections, puis navigation, puis le reste.
+**Version 1.1** = tout ce backlog, plus le correctif trouvé par la simulation (branche claude/bac-a-sable). Ordre décidé le 18/12 : bugs et affichage, puis corrections, puis navigation, puis le reste.
 
 ## Ouvert
 
@@ -16,7 +16,7 @@ Modifs demandées par Alex, à faire par lot. Les plus récentes en bas.
 8. **Un acheteur ne peut pas être décoché du partage de son lot.** Décidé le 18/12 : on garde 1 lot = 1 marchandise par soirée. (18/12)
 9. **Sheet lisible** : à côté de chaque `marchandise_id`, une colonne avec le nom de la marchandise ; à côté de chaque identifiant de membre, son pseudo. Colonnes remplies par le script, en lecture seule. (18/12)
 10. **Annulations illisibles** : orange sur orange. Changer la couleur des saisies annulées. (18/12)
-11. **Choix Total / Unité** : bug corrigé sur la branche V2 (après un clic, aucun choix n'était surligné). Style retenu le 18/12 : unité écrite dans le champ ("aUEC au total" / "aUEC par SCU"), titre qui change, bascule remplie en orange avec coche. POC : poc/prix-1.css et poc/prix-3.css. (18/12)
+11. **Choix Total / Unité** : bug corrigé dans la 1.1 (après un clic, aucun choix n'était surligné). Style retenu le 18/12 : unité écrite dans le champ ("aUEC au total" / "aUEC par SCU"), titre qui change, bascule remplie en orange avec coche. POC : poc/prix-1.css et poc/prix-3.css. (18/12)
 12. **Liste des marchandises du jeu, en FR et EN.** Champ marchandise = liste déroulante où l'on choisit ou tape. Taper "Fer" ou "Iron" pointe vers la même marchandise (un seul id). Il faut une liste de référence des marchandises du jeu avec les deux noms : source à trouver (fournie par Alex ou une base communautaire). (18/12)
 13. **Vignettes explicatives (claires !)** sur les principaux éléments : boutons Achat/Vente/Perte/Butin, règle de partage, lots, virements, statuts. (18/12)
 14. **Visite guidée** au premier lancement, relançable depuis un menu. (18/12)
@@ -40,14 +40,14 @@ Modifs demandées par Alex, à faire par lot. Les plus récentes en bas.
 18. **Pastilles des lots** : rien ne dit que les pastilles orange désignent ceux qui partagent le bénéfice. Ajouter un libellé "Partagent le bénéfice :". Lié au point 13.
 19. **Journal lisible** : remplacer "type : vente, lot : L00000012, montant : 55000" par "Vente de 10 SCU d'Atlasium pour 55 000 aUEC". Préciser aussi quelle saisie a été annulée.
 20. **Bouton Corriger** (validé par Alex le 18/12) : il n'existe que "Annuler". Pour corriger un prix, il faut annuler puis ressaisir. Ajouter "Corriger", qui préremplit le formulaire.
-21. **Logo** : il est chargé depuis le site dawnfall-sc.fr. Si le site change d'adresse, le logo disparaît. Le copier dans l'app (fait sur la branche V2 : docs/img/logo-dawnfall.png, il reste à brancher l'en-tête dessus). Utiliser aussi le vrai logo DAWNFALL comme icône de l'app installée sur téléphone (validé par Alex le 18/12).
+21. **Logo** : il est chargé depuis le site dawnfall-sc.fr. Si le site change d'adresse, le logo disparaît. Le copier dans l'app (fait dans la 1.1 : docs/img/logo-dawnfall.png, il reste à brancher l'en-tête dessus). Utiliser aussi le vrai logo DAWNFALL comme icône de l'app installée sur téléphone (validé par Alex le 18/12).
 22. **Messages de confirmation** : ils s'empilent au milieu, en bas, et masquent le contenu. Les placer dans un coin, et en garder un seul à la fois.
 
 ## Fait
 
 - **Catalogue des marchandises hors du code** (18/12) : l'onglet "Catalogue" du Sheet de compta lit la base de la corpo (Sheet "DATA BASE", onglet Marchandise, colonnes A = EN, B = FR) par IMPORTRANGE. Le script l'envoie à la page. La liste du code (docs/marchandises.js) ne sert que si l'onglet est vide.
 
-- **V2 (PR à fusionner)** : les 33 points ci-dessus, plus le correctif de la simulation. Détail des choix :
+- **Version 1.1 (PR 4, fusionnée le 18/12)** : les 33 points ci-dessus, plus le correctif de la simulation. Détail des choix :
   - 12 : liste de 159 marchandises tirée du wiki communautaire starcitizen.tools. Nom anglais affiché, nom français reconnu à la saisie. Les traductions françaises sont des propositions de Claude, à valider par Alex (fichier `docs/marchandises.js`).
   - 7 : la connexion garde son jeton de sécurité dans le stockage durable du navigateur. Cause probable du problème vu par Alex sur téléphone (Discord qui rouvre un autre onglet). Non vérifié en réel : à retester sur PC et téléphone en même temps.
   - 8 : l'acheteur d'un stock reporté « bénéfice à la soirée de vente » n'est pas forcé dans le partage, comme décidé à la clôture.

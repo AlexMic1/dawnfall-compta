@@ -1,7 +1,7 @@
 # Spec : app de compta des soirées commerce DAWNFALL
 
-**Version décrite : V2 (18/12/2026).** Ce fichier fait foi. Il est mis à jour dans la même PR que le code, à chaque version.
-Historique des versions : [CHANGELOG.md](CHANGELOG.md). Spec d'origine (V1, archivée) : [Claude Doc](https://claude.ai/artifact/MC6mQiVS6TEogU5kDaCGUw).
+**Version décrite : 1.1 (18/12/2026).** Ce fichier fait foi. Il est mis à jour dans la même PR que le code, à chaque version.
+Historique des versions : [CHANGELOG.md](CHANGELOG.md). Spec d'origine (1.0, archivée) : [Claude Doc](https://claude.ai/artifact/MC6mQiVS6TEogU5kDaCGUw).
 
 ## 1. Objectif
 
