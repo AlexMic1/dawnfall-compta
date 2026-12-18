@@ -3,7 +3,9 @@
 Une version = une PR fusionnée sur `main`. Le détail ligne à ligne est dans les commits de la PR.
 La spec à jour est dans [SPEC.md](SPEC.md).
 
-## V2 (18/12/2026, [PR 4](https://github.com/AlexMic1/dawnfall-compta/pull/4))
+Numérotation : 1.0, 1.1, 1.2… tant que l'app garde la même échelle et le même périmètre. On passe à 2.0 quand on change d'échelle ou qu'on ajoute des fonctionnalités d'un autre type.
+
+## 1.1 (18/12/2026, [PR 4](https://github.com/AlexMic1/dawnfall-compta/pull/4))
 
 Mise à jour du script nécessaire : coller les 3 fichiers, lancer `installer()`, puis nouvelle version du déploiement (voir DEPLOIEMENT.md).
 
@@ -33,7 +35,7 @@ Mise à jour du script nécessaire : coller les 3 fichiers, lancer `installer()`
 2. Sheet lisible : pseudo et nom de marchandise à côté des identifiants.
 3. Connexion PC et téléphone en même temps : correctif probable, à confirmer en réel.
 
-## V1 (18/12/2026, [PR 1](https://github.com/AlexMic1/dawnfall-compta/pull/1))
+## 1.0 (18/12/2026, [PR 1](https://github.com/AlexMic1/dawnfall-compta/pull/1))
 
 Première mise en ligne : https://alexmic1.github.io/dawnfall-compta/
 

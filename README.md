@@ -7,4 +7,4 @@ Elle dit qui doit virer combien à qui après une soirée d'achat-revente.
 - `docs/` : la page publique (GitHub Pages, dossier docs).
 - `test/` : tests du moteur de calcul (`npm test`, Node 18+).
 
-Spec V1 : https://claude.ai/artifact/MC6mQiVS6TEogU5kDaCGUw
+Spec (fait foi) : [SPEC.md](SPEC.md). Historique des versions : [CHANGELOG.md](CHANGELOG.md).
