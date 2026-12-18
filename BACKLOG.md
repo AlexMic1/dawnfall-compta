@@ -18,6 +18,7 @@ Modifs demandées par Alex, à faire par lot. Les plus récentes en bas.
 12. **Liste des marchandises du jeu, en FR et EN.** Champ marchandise = liste déroulante où l'on choisit ou tape. Taper "Fer" ou "Iron" pointe vers la même marchandise (un seul id). Il faut une liste de référence des marchandises du jeu avec les deux noms : source à trouver (fournie par Alex ou une base communautaire). (18/12)
 13. **Vignettes explicatives (claires !)** sur les principaux éléments : boutons Achat/Vente/Perte/Butin, règle de partage, lots, virements, statuts. (18/12)
 14. **Visite guidée** au premier lancement, relançable depuis un menu. (18/12)
+23. **Filtre et recherche dans Saisies** : bascule "Mes saisies" / "Toutes les saisies", et une loupe pour chercher une saisie (marchandise, membre, lieu, montant). (18/12)
 
 ## Propositions de Claude (revue des écrans du 18/12, à valider par Alex)
 
@@ -26,7 +27,7 @@ Modifs demandées par Alex, à faire par lot. Les plus récentes en bas.
 17. **Fenêtre de clôture** : le choix "Le bénéfice de sa vente ira à…" est tronqué ("Les participants de ce…"). Mettre un texte court ou les options l'une sous l'autre.
 18. **Pastilles des lots** : rien ne dit que les pastilles orange désignent ceux qui partagent le bénéfice. Ajouter un libellé "Partagent le bénéfice :". Lié au point 13.
 19. **Journal lisible** : remplacer "type : vente, lot : L00000012, montant : 55000" par "Vente de 10 SCU d'Atlasium pour 55 000 aUEC". Préciser aussi quelle saisie a été annulée.
-20. **Bouton Corriger** : il n'existe que "Annuler". Pour corriger un prix, il faut annuler puis ressaisir. Ajouter "Corriger", qui préremplit le formulaire.
+20. **Bouton Corriger** (validé par Alex le 18/12) : il n'existe que "Annuler". Pour corriger un prix, il faut annuler puis ressaisir. Ajouter "Corriger", qui préremplit le formulaire.
 21. **Logo** : il est chargé depuis le site dawnfall-sc.fr. Si le site change d'adresse, le logo disparaît. Le copier dans l'app.
 22. **Messages de confirmation** : ils s'empilent au milieu, en bas, et masquent le contenu. Les placer dans un coin, et en garder un seul à la fois.
 
