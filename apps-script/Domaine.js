@@ -288,6 +288,8 @@ function traiter(base, ctx, action, d) {
 
   exiger(actions[action], 'Action inconnue.');
   const resultat = actions[action]();
+  // Aucune action ne doit laisser une soirée incalculable (stock négatif, lot sans personne concernée).
+  for (const s of base.Soirees) verifierStock(s.id);
   return { resultat, modifies: [...modifies] };
 }
 

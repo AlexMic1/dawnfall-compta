@@ -161,3 +161,13 @@ test('une valeur qui ressemble à une formule est neutralisée à l\u2019écritu
   assert.equal(neutraliser('Atlasium'), 'Atlasium');
   assert.equal(neutraliser('{"a":1}'), '{"a":1}');
 });
+
+test('on ne peut pas retirer la dernière personne concernée d\u2019un lot qui a un résultat', () => {
+  const base = nouvelleBase();
+  const { soiree_id: s } = jouer(base, 'A', 'ouvrirSoiree');
+  const { lot_id } = jouer(base, 'A', 'saisir', { client_id: cid(), soiree_id: s, type: 'achat', marchandise_id: 'atl', quantite: 10, montant_total: 100 });
+  jouer(base, 'A', 'saisir', { client_id: cid(), soiree_id: s, type: 'vente', lot_id, quantite: 10, montant_total: 300 });
+  assert.throws(() => jouer(base, 'A', 'basculerConcerne', { lot_id, membre_id: 'A', actif: false }), /au moins une personne/);
+  assert.throws(() => jouer(base, 'A', 'regleLot', { lot_id, parts: { A: 0 } }), /au moins une personne/);
+  assert.equal(base.Concernes.find(c => c.lot_id === lot_id).actif, 'oui');
+});
