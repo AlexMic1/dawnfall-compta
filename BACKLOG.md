@@ -8,6 +8,8 @@ Rangé le 18/12 : les points 1 à 33 sont livrés dans la 1.1 (section Fait). Ou
 
 **À vérifier en réel** (pas de code) : connexion PC et téléphone en même temps (point 7, correctif livré en 1.1, jamais testé en vrai).
 
+51. **Écran de chargement DAWNFALL au lancement** (demandé par Alex le 18/12) : à la place des encadrés vides qui s'affichent pendant le premier chargement, un écran plein avec le logo DAWNFALL, "Compta" et un indicateur discret. Il disparaît en fondu dès que les données arrivent. Si le chargement échoue, il laisse la place au message d'erreur avec "Réessayer". Pas d'animation si l'appareil demande à les réduire. Côté page seulement. Les rechargements suivants (toutes les 30 s, après une action) gardent l'affichage actuel, sans écran plein.
+
 ### Réactivité (demandé par Alex le 18/12 : "c'est bien mais c'est LENT")
 
 **1.3** = points 46 à 48, choisis selon la mesure du point 44 (livrée en 1.2 : Gestion > Temps de réponse). Script à recoller.
