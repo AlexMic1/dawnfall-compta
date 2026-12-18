@@ -34,6 +34,25 @@ Modifs demandées par Alex, à faire par lot. Les plus récentes en bas.
 
 34. **Pour la 1.2 : boutons "Ramener dans cette soirée" pas alignés** dans l'encadré du stock reporté (signalé par Alex le 18/12, en réel). Faire aussi la relecture design et accessibilité complète de la 1.1 (étape de relecture de la chaîne design, pas encore faite).
 
+### Relecture design et accessibilité de la 1.1 (18/12, démo à 6 membres, 4 lots reportés, 22 saisies, PC 1280 px et téléphone 375 px)
+
+À corriger en priorité
+35. **Tableaux coupés sur téléphone** : Journal (la colonne "Quoi" est invisible), Gestion (statut et actions coupés), Historique (badge et bouton Purger coupés), Soldes de tous. Sur téléphone, afficher chaque ligne en carte empilée au lieu d'un tableau.
+36. **Boutons de fin de ligne pas alignés** (inclut le point 34) : "Ramener dans cette soirée" n'a pas la même largeur d'une ligne à l'autre sur PC ; sur téléphone, "Réglé" passe sous le texte quand un pseudo est long. Mettre tous les boutons de ligne dans une colonne de largeur fixe, à droite, sans retour à la ligne.
+37. **Pastilles d'acheteur verrouillées mal annoncées** aux lecteurs d'écran (attribut aria-disabled mal écrit, 15 occurrences). Corriger la valeur.
+
+À corriger ensuite
+38. **Liste des saisies trop longue** : 22 saisies = une colonne de 2 500 px. Montrer les 10 dernières puis "Voir plus". Mettre le montant sur sa propre ligne, aligné à droite, pour qu'il ne se coupe pas au milieu.
+39. **"Règle de partage" change de place** d'un lot à l'autre (au bout des pastilles ou sur sa ligne). La placer toujours au même endroit, en haut à droite du lot.
+40. **Clôture longue sur téléphone** avec plusieurs lots : ajouter en haut "Même choix pour tous les lots".
+41. **Fenêtre de saisie** : le champ Lieu est plus étroit que les autres ; écrire l'unité dans le libellé ("Quantité (SCU)").
+42. **En-tête "Stock reporté" sur téléphone** : le "?" et "vendable dans cette soirée" passent sous le titre. Les garder sur une ligne ou retirer la mention.
+
+Pour plus tard
+43. **Journal sur téléphone** : la date prend deux lignes à chaque action. Grouper par jour.
+
+Vérifié sans défaut : contrastes des textes (scan automatique WCAG AA), focus clavier visible, focus placé dans les fenêtres et fermeture par Échap, aucun débordement de page sur PC.
+
 ## Propositions de Claude (revue des écrans du 18/12, validées par Alex)
 
 15. **Bug d'affichage confirmé** : le bouton "Annuler la saisie" a un texte rouge sur fond orange, illisible. Lié au point 10.
