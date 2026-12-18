@@ -1,0 +1,6 @@
+/* 1. Bascule pleine : le choix actif est rempli en orange */
+.bascule { border: 1px solid var(--orange); padding: 2px; gap: 2px; background: #0D0F12; margin-left: 8px; }
+.bascule button { min-height: 32px; padding: 4px 14px; font-size: 14px; font-weight: 600; color: var(--texte-2); border-radius: 2px;
+  transition: background var(--m150) var(--ease-out), color var(--m150) var(--ease-out); }
+.bascule button[aria-pressed="true"] { background: var(--orange); color: #0D0F12; }
+.bascule button[aria-pressed="true"]::before { content: "✓ "; }

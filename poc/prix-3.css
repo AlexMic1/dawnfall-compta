@@ -1,0 +1,9 @@
+/* 3. L'unité est écrite dans le champ, et le libellé change */
+.bascule { border: 1px solid var(--bord); border-radius: 999px; padding: 3px; background: #0D0F12; margin-left: 8px; }
+.bascule button { border-radius: 999px; min-height: 28px; padding: 2px 12px; font-size: 13px; font-weight: 600;
+  transition: background var(--m150) var(--ease-out), color var(--m150) var(--ease-out); }
+.bascule button[aria-pressed="true"] { background: var(--texte); color: #0D0F12; }
+.suffixe-wrap { position: relative; }
+.suffixe-wrap input { padding-right: 130px; font-size: 18px; font-weight: 600; }
+.suffixe { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--orange); font-weight: 700; font-size: 15px; pointer-events: none; }
+.prix-titre { font-weight: 700; color: var(--texte); }

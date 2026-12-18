@@ -1,0 +1,10 @@
+/* 2. Deux cartes au-dessus du champ */
+.bascule.cartes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; border: 0; overflow: visible; margin: 6px 0 8px; width: 100%; }
+.bascule.cartes button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 58px; padding: 8px 12px;
+  border: 1px solid var(--bord); border-radius: var(--r); background: #12151B; color: var(--texte-2); text-align: left; font-size: 15px; font-weight: 600;
+  transition: border-color var(--m150) var(--ease-out), background var(--m150) var(--ease-out); }
+.bascule.cartes button small { font-size: 12px; font-weight: 400; }
+.bascule.cartes button[aria-pressed="true"] { border: 2px solid var(--orange); background: color-mix(in srgb, var(--orange) 14%, #12151B); color: var(--texte); }
+.bascule.cartes button[aria-pressed="true"]::after { content: "●"; position: absolute; }
+.bascule.cartes button { position: relative; }
+.bascule.cartes button[aria-pressed="true"]::after { right: 10px; top: 8px; color: var(--orange); font-size: 12px; }

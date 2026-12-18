@@ -428,9 +428,9 @@ function brancherSaisie(f, type, s) {
     }
   });
   form.addEventListener('change', e => { if (e.target.name === 'lot_id' && type === 'vente') form.lieu.value = lieuParDefaut('vente', s, e.target.value.replace('reporte:', '')); });
-  f.querySelectorAll('[data-prix]').forEach(b => b.addEventListener('click', () => {
+  f.querySelectorAll('button[data-prix]').forEach(b => b.addEventListener('click', () => {
     form.dataset.prix = b.dataset.prix;
-    f.querySelectorAll('[data-prix]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    f.querySelectorAll('button[data-prix]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
     majPrix();
   }));
 }
