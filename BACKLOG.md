@@ -14,6 +14,8 @@ Rangé le 18/12 : les points 1 à 33 sont livrés dans la 1.1 (section Fait). Ou
 
 53. **Stock par acheteur dans un lot** (DÉCIDÉ par Alex le 21/12, pour la 1.3, script à recoller). Cas réel : soirée 21/12, lot Elespo, GhostHunter vend ses 46 SCU et doit virer ~468 000 car le lot commun attribue 59 % du coût vendu à Vapographe. Nouvelle règle : une vente puise d'abord dans les achats du vendeur (à leur coût), puis dans ceux des autres acheteurs au prorata. Le remboursement suit le stock réellement vendu. Le partage du bénéfice entre concernés ne change pas. Ajouter un clic sur le lot pour voir chaque acheteur : acheté, vendu, reste en soute, remboursé, part. **À trancher avant de coder** : la règle s'applique-t-elle aux soirées déjà clôturées ? Le script recalcule tout à chaque affichage : sans date de bascule, les soldes des anciennes soirées peuvent changer. Proposition de Claude : seulement aux soirées ouvertes après la mise en ligne.
 
+54. **Partage du bénéfice par vente** (demandé par Alex le 21/12, pour la 1.3, script à recoller) : dans la fenêtre de vente, un bloc "Ce bénéfice va à", pré-coché avec les personnes du lot et modifiable pour cette vente seulement. Les autres ventes gardent la règle du lot. Cas d'usage : un membre arrivé en cours de soirée touche sa part sur les ventes faites en sa présence seulement. À coder avec le point 53 (stock par acheteur). L'acheteur dont le stock est vendu reste toujours dans le partage (règle actuelle des lots).
+
 ### Réactivité (demandé par Alex le 18/12 : "c'est bien mais c'est LENT")
 
 **1.3** = points 46 à 48, choisis selon la mesure du point 44 (livrée en 1.2 : Gestion > Temps de réponse). Script à recoller.
