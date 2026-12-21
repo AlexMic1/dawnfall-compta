@@ -12,6 +12,8 @@ Rangé le 18/12 : les points 1 à 33 sont livrés dans la 1.1 (section Fait). Ou
 
 52. **Messages d'erreur précis à la connexion** (demandé par Alex le 19/12, après l'échec d'un membre sur iPhone) : quand l'appel à Google échoue au retour de Discord, ne plus afficher "Pas de réseau" (trompeur : le réseau marche) mais "Ton appareil n'arrive pas à joindre le serveur de l'app", avec les pistes : changer de réseau (Wi-Fi / 4G), couper VPN, bloqueur ou DNS filtrant ; sur iPhone, Relais privé iCloud, "Limiter le suivi de l'adresse IP", bloqueurs Safari, mode Isolement. Réessayer une fois tout seul avant d'afficher l'erreur. Si la page est ouverte dans le navigateur intégré de Discord, conseiller de l'ouvrir dans le vrai navigateur. Côté page seulement. Cause exacte du cas iPhone du 19/12 non confirmée : le script répondait bien ce soir-là (testé par Claude).
 
+53. **Détail d'un lot par acheteur** (demandé par Alex le 21/12) : un clic sur un lot ouvre une vue par acheteur, un "sous-lot" par personne qui a acheté : quantité achetée, montant avancé, remboursement qui lui revient, sa part de bénéfice. Lecture de Claude : c'est une vue consolidée, pas un vrai découpage. Le lot garde son coût moyen et ses ventes communes (règle de coût décidée au cadrage). Si Alex veut au contraire que chaque acheteur ait son propre stock et son propre coût, c'est une autre règle de calcul : à trancher avant de coder.
+
 ### Réactivité (demandé par Alex le 18/12 : "c'est bien mais c'est LENT")
 
 **1.3** = points 46 à 48, choisis selon la mesure du point 44 (livrée en 1.2 : Gestion > Temps de réponse). Script à recoller.
