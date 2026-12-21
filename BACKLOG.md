@@ -23,6 +23,8 @@ Rangé le 18/12 : les points 1 à 33 sont livrés dans la 1.1 (section Fait). Ou
 
 54. **Partage du bénéfice par vente** (demandé par Alex le 21/12, pour la 1.3, script à recoller) : dans la fenêtre de vente, un bloc "Ce bénéfice va à", pré-coché avec les personnes du lot et modifiable pour cette vente seulement. Les autres ventes gardent la règle du lot. Cas d'usage : un membre arrivé en cours de soirée touche sa part sur les ventes faites en sa présence seulement. À coder avec le point 53 (stock par acheteur). L'acheteur dont le stock est vendu reste toujours dans le partage (règle actuelle des lots).
 
+55. **Plier / déplier les encadrés** (demandé par Alex le 21/12, page seulement). Clic sur la bande de titre d'un encadré (Participants, Lots, Stock reporté, Qui doit régler quoi à qui, Saisies…) pour le replier ou le rouvrir. Flèche dans la bande qui montre l'état. Replié, la bande garde un résumé ("Lots : 3", "Stock reporté : 2 lots"). L'état est gardé dans le navigateur, par encadré. Par défaut tout est ouvert. Accessible au clavier (bouton avec aria-expanded).
+
 ### Réactivité (demandé par Alex le 18/12 : "c'est bien mais c'est LENT")
 
 **1.3** = points 46 à 48, choisis selon la mesure du point 44 (livrée en 1.2 : Gestion > Temps de réponse). Script à recoller.
