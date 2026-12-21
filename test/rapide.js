@@ -239,6 +239,7 @@ async function etape(nom, f) {
     assert.equal(cases.length, 3); assert.ok(cases.every(([, c]) => c), 'tous cochés par défaut');
     await pc.uncheck(`input[name="beneficiaire"][value="${ids.C}"]`);
     await pc.fill('#f-qte', '2'); await pc.fill('#f-prix', '5000');
+    if (SORTIE) await pc.screenshot({ path: `${SORTIE}/pc-fenetre-vente-13.png` });
     await pc.click('form[data-form="saisie"] button.principal');
     await pc.waitForFunction(() => !document.querySelector('#saisies li.attente'), null, { timeout: 5000 });
     const m = dernier();
@@ -254,12 +255,14 @@ async function etape(nom, f) {
     await ligne.locator('[data-act="ramener"]').click();
     await pc.waitForSelector('dialog[open] form[data-form="ramener"]');
     await pc.fill('#f-qte-r', '10');
+    if (SORTIE) await pc.screenshot({ path: `${SORTIE}/pc-fenetre-ramener.png` });
     assert.match(await pc.textContent('#a-qte-r'), /20\s?000/, 'coût affiché : 10 × 2 000');
     await pc.click('dialog[open] button.principal');
     await pc.waitForSelector('dialog[open]', { state: 'detached' });
     const m = dernier();
     assert.deepEqual([m.type, Number(m.quantite), Number(m.montant_total), m.membre_id], ['report', 10, 20000, ids.B]);
     assert.match(await pc.locator('#reportes li', { hasText: /^Quantainium ·/ }).textContent(), /6 SCU/);
+    if (SORTIE) { await pc.click('#lots details.par-acheteur >> nth=0 >> summary'); await pc.screenshot({ path: `${SORTIE}/pc-soiree-13.png`, fullPage: true }); await pc.click('#lots details.par-acheteur >> nth=0 >> summary'); }
     void b;
   });
 

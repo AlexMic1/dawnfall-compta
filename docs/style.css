@@ -423,6 +423,7 @@ button.occupe::after {
 /* Point 55 : encadrés pliables */
 .bloc.pliable > h2 { cursor: pointer; justify-content: flex-start; }
 .bloc.pliable > h2 > :last-child:not(:first-child):not(.pli) { margin-left: auto; }
+.bloc.pliable > h2 > .pli + span { flex: 1; }
 .pli { display: inline-grid; place-items: center; width: 28px; height: 28px; min-height: 28px; padding: 0; margin: -4px 2px -4px -6px; background: none; border: 0; color: var(--texte-2); flex: none; }
 .pli:hover { color: var(--texte); background: none; }
 .pli svg { transition: transform var(--m150) var(--ease-out); }
@@ -436,3 +437,6 @@ button.occupe::after {
 .par-acheteur summary { cursor: pointer; color: var(--texte-2); font-size: 14px; }
 .par-acheteur table { margin-top: 6px; }
 #reportes .actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+fieldset.champ { border: 1px solid var(--bord); border-radius: var(--r); padding: 8px 12px 10px; margin-inline: 0; }
+fieldset.champ legend { padding: 0 6px; color: var(--texte-2); font-size: 14px; }
+fieldset.champ .puces { gap: 4px 16px; }
