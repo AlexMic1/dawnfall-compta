@@ -5,6 +5,34 @@ La spec à jour est dans [SPEC.md](SPEC.md).
 
 Numérotation : 1.0, 1.1, 1.2… tant que l'app garde la même échelle et le même périmètre. On passe à 2.0 quand on change d'échelle ou qu'on ajoute des fonctionnalités d'un autre type.
 
+## 1.3 (21/12/2026)
+
+Mise à jour du script nécessaire : coller les 3 fichiers (Calcul, Domaine, Code), lancer `installer()`, puis nouvelle version du déploiement (voir DEPLOIEMENT.md). La page seule marche avec l'ancien script, mais sans la nouvelle règle ni la réactivité.
+
+**Calculs (points 53 et 54)**, pour les soirées ouvertes à partir de la 1.3. Les soirées déjà ouvertes ou clôturées gardent l'ancienne règle et leurs chiffres.
+1. Chaque acheteur garde son stock dans le lot. Une vente ou une perte dit de quel stock elle vient ("Stock de", pré-rempli avec le vendeur), ou "Commun" au prorata.
+2. Le coût des unités vendues rembourse leur propriétaire. Le stock pas vendu reste à son acheteur et sort des calculs.
+3. À chaque vente, on peut choisir qui profite du bénéfice. Le propriétaire du stock garde sa part.
+4. Une perte reste au propriétaire, sauf "Partager cette perte".
+5. Clôture : chacun garde son stock (ou perdu). "Ramener" une quantité choisie dans une autre soirée, au coût d'origine ; "Retirer" un stock vendu hors soirée.
+6. Détail par acheteur dans chaque lot.
+
+**Réactivité (points 46 à 48)**
+- Lecture du Sheet en un appel par onglet, cache de 2 minutes vidé à chaque écriture.
+- Seules les lignes modifiées sont écrites.
+- Catalogue renvoyé seulement s'il change, journal seulement sur l'écran Journal. Temps du script visible dans les mesures.
+
+**Affichage**
+- Écran de chargement DAWNFALL au lancement (point 51).
+- Erreur de connexion précise, avec pistes (VPN, iPhone, navigateur de Discord) et une relance automatique (point 52).
+- Encadrés de la soirée pliables, état gardé sur l'appareil (point 55).
+- Roue dans le bouton cliqué après 300 ms ; les confirmations restent ouvertes jusqu'à la réponse (point 56).
+
+**Tests**
+- 63 tests automatiques (dont 13 pour la nouvelle règle et 5 pour la réactivité).
+- Test rapide : 15 vérifications (6 nouvelles : Stock de, ramener une partie, roue, encadrés pliables, réponse légère, écran de chargement et erreur réseau).
+- Simulation de soirées aléatoires : ancienne règle inchangée, et nouvelle règle contrôlée par son propre second calcul.
+
 ## 1.2 (18/12/2026, page seulement, rien à recoller dans le script)
 
 Réactivité

@@ -42,3 +42,5 @@ Connecte-toi en premier : le tout premier compte connecté devient Admin fondate
 4. Déployer > Gérer les déploiements > crayon > Version : nouvelle version > Déployer. L'URL ne change pas.
 
 Pour la 1.1 : faire ces 4 étapes juste après la fusion de la PR. Entre la fusion et l'étape 4, la page 1.1 parle à l'ancien script : les nouveaux boutons (corriger, rouvrir, purger…) renvoient une erreur « Action inconnue ». Le reste marche.
+
+Pour la 1.3 : mêmes 4 étapes, après la fusion de la PR, de préférence quand aucune soirée n'est ouverte. `installer()` ajoute les colonnes `calcul` (Soirees) et `stock_de`, `beneficiaires`, `partage` (Mouvements). Entre la fusion et l'étape 4 : la page 1.3 parle à l'ancien script, donc les nouvelles soirées restent à l'ancienne règle et « Ramener une partie » ou « Retirer » renvoient une erreur. Après l'étape 4, seules les soirées ouvertes ensuite suivent la règle par acheteur. La doc Google du cache ne cite aucune autorisation ; si Google en demandait une, le script marche quand même, sans cache. Une modification faite à la main dans le Sheet apparaît dans l'app au plus 2 minutes après.

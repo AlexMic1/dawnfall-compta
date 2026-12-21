@@ -2,11 +2,27 @@
 
 Modifs demandées par Alex, à faire par lot. Les plus récentes en bas.
 
-Rangé le 18/12 : les points 1 à 33 sont livrés dans la 1.1 (section Fait). Ouvert = 1.2, 1.3 et plus tard.
+Rangé le 21/12 : les points 1 à 48 et 50 à 56 sont livrés (1.1, 1.2, 1.3 : section Fait). Ouvert = ce qui reste.
 
 ## Ouvert
 
 **À vérifier en réel** (pas de code) : connexion PC et téléphone en même temps (point 7, correctif livré en 1.1, jamais testé en vrai).
+
+**Plus tard, si besoin seulement :**
+
+49. **Plus tard, seulement si 44 à 48 ne suffisent pas** : changer de socle (Firebase ou Supabase). Refonte du serveur.
+    - Comparatif du 18/12 (tarifs vérifiés ce jour-là, à revérifier avant de choisir) :
+      - **Firebase** : gratuit (1 Go, 50 000 lectures et 20 000 écritures par jour), pas de mise en pause. Mais les fonctions serveur, nécessaires pour le secret Discord, exigent le plan Blaze avec carte bancaire (facture à l'usage, sans doute nulle pour nous). Préférence de Claude si on change.
+      - **Supabase** : gratuit (500 Mo), mais projet mis en pause après 1 semaine sans activité. Pro = 25 $/mois sans pause.
+    - **Condition si on choisit Supabase gratuit** : un déclencheur Apps Script (compte dawnfallcorp) fait une vraie lecture sur la base **chaque jour** à heure fixe. Pas tous les 20 jours ni au hasard : la pause tombe après 7 jours. Supabase précise que ce n'est pas garanti : prévoir de réveiller le projet à la main si besoin.
+
+## Fait
+
+### Détail des points 46 à 48 et 51 à 56 (livrés dans la 1.3, 21/12)
+
+46. **Lecture du Sheet en un seul passage, avec un cache** de 1 à 2 minutes vidé à chaque écriture (script à recoller).
+47. **N'écrire que les lignes qui changent**, au lieu de réécrire des onglets entiers (script à recoller).
+48. **Réponse plus légère** : catalogue gardé dans le navigateur, journal envoyé seulement sur l'écran Journal (script à recoller).
 
 51. **Écran de chargement DAWNFALL au lancement** (demandé par Alex le 18/12) : à la place des encadrés vides qui s'affichent pendant le premier chargement, un écran plein avec le logo DAWNFALL, "Compta" et un indicateur discret. Il disparaît en fondu dès que les données arrivent. Si le chargement échoue, il laisse la place au message d'erreur avec "Réessayer". Pas d'animation si l'appareil demande à les réduire. Côté page seulement. Les rechargements suivants (toutes les 30 s, après une action) gardent l'affichage actuel, sans écran plein.
 
@@ -19,7 +35,7 @@ Rangé le 18/12 : les points 1 à 33 sont livrés dans la 1.1 (section Fait). Ou
     - Bouton "Ramener dans cette soirée" (existe depuis la 1.2, à simplifier) : le propriétaire **choisit la quantité ramenée** (validé par Alex le 21/12). L'app crée un achat à son nom au coût unitaire d'origine, et le reste attend une autre soirée. On peut ramener plusieurs fois le même stock. S'il vend hors soirée, il garde tout ; un bouton "Retirer du stock" lui permet de solder ce qui reste.
     - Pertes (détruit, volé) : l'acheteur seul perd, sauf si on choisit de partager la perte au moment de la saisir (validé par Alex).
     - Clic sur le lot : chaque acheteur avec acheté, vendu, reste en soute, remboursé, part.
-    - **À trancher avant de coder** : s'applique-t-il aux soirées déjà clôturées ? Le script recalcule tout à chaque affichage : sans date de bascule, les anciens soldes peuvent changer. Proposition de Claude : seulement aux soirées ouvertes après la mise en ligne.
+    - **Tranché le 21/12** (proposition de Claude, appliquée sans réponse d'Alex, réversible) : seulement les soirées ouvertes après la mise à jour du script. Les soirées déjà ouvertes ou clôturées gardent l'ancienne règle et leurs chiffres.
 
 54. **Partage du bénéfice par vente** (demandé par Alex le 21/12, pour la 1.3, script à recoller) : dans la fenêtre de vente, un bloc "Ce bénéfice va à", pré-coché avec les personnes du lot et modifiable pour cette vente seulement. Les autres ventes gardent la règle du lot. Cas d'usage : un membre arrivé en cours de soirée touche sa part sur les ventes faites en sa présence seulement. À coder avec le point 53 (stock par acheteur). L'acheteur dont le stock est vendu reste toujours dans le partage (règle actuelle des lots).
 
@@ -27,20 +43,6 @@ Rangé le 18/12 : les points 1 à 33 sont livrés dans la 1.1 (section Fait). Ou
 
 56. **Roue de chargement sur le bouton cliqué** (demandé par Alex le 21/12, page seulement). Aujourd'hui, seules les saisies montrent une roue ; les autres actions (participer, clôturer, régler, règle de partage, ramener…) n'affichent qu'un message "Envoi en cours…" en bas. Nouveau : si l'action dure plus de 300 ms, une petite roue animée apparaît dans le bouton cliqué, à la place de son icône ou à côté du texte. Le bouton est grisé et ne réagit plus jusqu'à la réponse (aria-busy). Rien sous 300 ms, pour éviter le clignotement. Sans animation si le système demande moins de mouvement (la roue devient un point qui pulse lentement ou un texte "…").
 
-### Réactivité (demandé par Alex le 18/12 : "c'est bien mais c'est LENT")
-
-**1.3** = points 46 à 48, choisis selon la mesure du point 44 (livrée en 1.2 : Gestion > Temps de réponse). Script à recoller.
-
-46. **(1.3) Lecture du Sheet en un seul passage, avec un cache** de 1 à 2 minutes vidé à chaque écriture (script à recoller).
-47. **(1.3) N'écrire que les lignes qui changent**, au lieu de réécrire des onglets entiers (script à recoller).
-48. **(1.3) Réponse plus légère** : catalogue gardé dans le navigateur, journal envoyé seulement sur l'écran Journal (script à recoller).
-49. **Plus tard, seulement si 44 à 48 ne suffisent pas** : changer de socle (Firebase ou Supabase). Refonte du serveur.
-    - Comparatif du 18/12 (tarifs vérifiés ce jour-là, à revérifier avant de choisir) :
-      - **Firebase** : gratuit (1 Go, 50 000 lectures et 20 000 écritures par jour), pas de mise en pause. Mais les fonctions serveur, nécessaires pour le secret Discord, exigent le plan Blaze avec carte bancaire (facture à l'usage, sans doute nulle pour nous). Préférence de Claude si on change.
-      - **Supabase** : gratuit (500 Mo), mais projet mis en pause après 1 semaine sans activité. Pro = 25 $/mois sans pause.
-    - **Condition si on choisit Supabase gratuit** : un déclencheur Apps Script (compte dawnfallcorp) fait une vraie lecture sur la base **chaque jour** à heure fixe. Pas tous les 20 jours ni au hasard : la pause tombe après 7 jours. Supabase précise que ce n'est pas garanti : prévoir de réveiller le projet à la main si besoin.
-
-## Fait
 
 - **Version 1.2 (18/12)** : points 34 à 45 et 50, côté page. Détail ci-dessous.
 

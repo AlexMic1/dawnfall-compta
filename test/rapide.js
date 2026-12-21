@@ -38,7 +38,7 @@ function preparer() {
   const la = g.appeler('saisir', { client_id: 'q3', soiree_id: s0, type: 'achat', marchandise_id: lai, quantite: 12, montant_total: 2400 }, ses.B).data.resultat.lot_id;
   const lh = g.appeler('saisir', { client_id: 'q4', soiree_id: s0, type: 'butin', marchandise_id: atl, quantite: 3 }, ses.C).data.resultat.lot_id;
   g.appeler('cloturer', { soiree_id: s0, stock: { [lq]: { choix: 'report', garde_par: ids.A, benefice: 'achat' }, [la]: { choix: 'report', garde_par: ids.B, benefice: 'vente' }, [lh]: { choix: 'report', garde_par: ids.C, benefice: 'achat' } } }, ses.B);
-  return { g, ses, sid };
+  return { g, ses, sid, ids };
 }
 
 
@@ -66,8 +66,12 @@ const mesurerAlignements = page => page.evaluate(() => {
     if (Math.max(...droits) - Math.min(...droits) > 1) pb.push(`${nom(ul)} : bords droits ${droits.join('/')}`);
     const seuls = fins.filter(e => e.tagName === 'BUTTON').map(e => Math.round(r(e).width));
     if (seuls.length > 1 && Math.max(...seuls) - Math.min(...seuls) > 1) pb.push(`${nom(ul)} : largeurs ${seuls.join('/')}`);
-    const n = fins.filter(e => e.classList.contains('actions')).map(e => [...e.children].map(c => Math.round(r(c).left)).join(','));
-    if (new Set(n).size > 1) pb.push(`${nom(ul)} : colonnes d'actions décalées ${[...new Set(n)].join(' | ')}`);
+    // Colonnes d'actions, comptées depuis la droite (une ligne peut avoir un bouton de moins, ex. un report sans « Corriger »).
+    const n = fins.filter(e => e.classList.contains('actions')).map(e => [...e.children].map(c => Math.round(r(c).left)).reverse());
+    for (let k = 0; k < Math.max(0, ...n.map(x => x.length)); k++) {
+      const col = new Set(n.filter(x => x.length > k).map(x => x[k]));
+      if (col.size > 1) pb.push(`${nom(ul)} : colonnes d'actions décalées ${[...col].join(' | ')}`);
+    }
   }
   // 3. Bandeaux de titre : collés aux bords de leur encadré.
   for (const h of visibles('main .bloc > h2')) {
@@ -94,9 +98,9 @@ async function etape(nom, f) {
 
 (async () => {
   const debut = Date.now();
-  const { g, ses, sid } = preparer();
+  const { g, ses, sid, ids } = preparer();
   const doPost = vm.runInContext('doPost', g);
-  const reglage = { lenteur: 0, coupure: null, appels: [] };
+  const reglage = { lenteur: 0, coupure: null, nCoupures: 1, appels: [], corps: [] };
   const browser = await chromium.launch();
 
   async function ouvrir(opts) {
@@ -105,11 +109,11 @@ async function etape(nom, f) {
       const url = route.request().url();
       if (url.startsWith(SCRIPT)) {
         const corps = JSON.parse(route.request().postData());
-        reglage.appels.push(corps.action);
+        reglage.appels.push(corps.action); reglage.corps.push(corps);
         if (reglage.lenteur) await new Promise(r => setTimeout(r, reglage.lenteur));
         const r = doPost({ postData: { contents: JSON.stringify(corps) } });
         // Coupure : le serveur a traité la demande, mais la réponse se perd en route.
-        if (reglage.coupure === corps.action) { reglage.coupure = null; return route.abort(); }
+        if (reglage.coupure === corps.action) { if (!(--reglage.nCoupures > 0)) { reglage.coupure = null; reglage.nCoupures = 1; } return route.abort(); }
         return route.fulfill({ contentType: 'application/json', body: JSON.stringify(r) });
       }
       if (url.startsWith(ORIGINE)) {
@@ -218,6 +222,104 @@ async function etape(nom, f) {
     assert.deepEqual(v, ['true']);
     assert.deepEqual(pc.erreurs, []);
     if (SORTIE) await pc.screenshot({ path: `${SORTIE}/pc-soiree.png`, fullPage: true });
+  });
+
+  // ---- 1.3 ----
+  const dernier = () => mouvements().filter(m => m.soiree_id === sid).slice(-1)[0];
+
+  await etape('1.3 Règle par acheteur : la vente propose « Stock de », pré-rempli, et choisit qui profite', async () => {
+    await pc.goto(ORIGINE + '#/soiree/' + sid);
+    await pc.waitForSelector('.touches');
+    await pc.click('.touche[data-type="vente"]');
+    await pc.waitForSelector('#f-stock');
+    assert.equal(await pc.inputValue('#f-stock'), ids.A, 'le vendeur (Alex) a du stock : pré-rempli avec lui');
+    assert.equal(await pc.$$eval('#f-stock option:not([disabled])', l => l.length), 3, 'Alex, Kestrel, Commun');
+    await pc.selectOption('#f-stock', ids.B);
+    const cases = await pc.$$eval('input[name="beneficiaire"]', l => l.map(x => [x.value, x.checked]));
+    assert.equal(cases.length, 3); assert.ok(cases.every(([, c]) => c), 'tous cochés par défaut');
+    await pc.uncheck(`input[name="beneficiaire"][value="${ids.C}"]`);
+    await pc.fill('#f-qte', '2'); await pc.fill('#f-prix', '5000');
+    if (SORTIE) await pc.screenshot({ path: `${SORTIE}/pc-fenetre-vente-13.png` });
+    await pc.click('form[data-form="saisie"] button.principal');
+    await pc.waitForFunction(() => !document.querySelector('#saisies li.attente'), null, { timeout: 5000 });
+    const m = dernier();
+    assert.equal(m.type, 'vente'); assert.equal(m.stock_de, ids.B);
+    assert.deepEqual(m.beneficiaires.split(',').sort(), [ids.A, ids.B].sort());
+    assert.match(await pc.textContent('#saisies li >> nth=0'), /stock de Kestrel/);
+  });
+
+  await etape('1.3 Stock reporté : ramener une partie, le reste attend', async () => {
+    const b = pc.locator(`#reportes [data-act="ramener"][data-membre="${ids.B}"]`).filter({ hasText: 'Ramener' }).first();
+    const ligne = pc.locator('#reportes li', { hasText: /^Quantainium ·/ });
+    assert.match(await ligne.textContent(), /16 SCU/);
+    await ligne.locator('[data-act="ramener"]').click();
+    await pc.waitForSelector('dialog[open] form[data-form="ramener"]');
+    await pc.fill('#f-qte-r', '10');
+    if (SORTIE) await pc.screenshot({ path: `${SORTIE}/pc-fenetre-ramener.png` });
+    assert.match(await pc.textContent('#a-qte-r'), /20\s?000/, 'coût affiché : 10 × 2 000');
+    await pc.click('dialog[open] button.principal');
+    await pc.waitForSelector('dialog[open]', { state: 'detached' });
+    const m = dernier();
+    assert.deepEqual([m.type, Number(m.quantite), Number(m.montant_total), m.membre_id], ['report', 10, 20000, ids.B]);
+    assert.match(await pc.locator('#reportes li', { hasText: /^Quantainium ·/ }).textContent(), /6 SCU/);
+    if (SORTIE) { await pc.click('#lots details.par-acheteur >> nth=0 >> summary'); await pc.screenshot({ path: `${SORTIE}/pc-soiree-13.png`, fullPage: true }); await pc.click('#lots details.par-acheteur >> nth=0 >> summary'); }
+    void b;
+  });
+
+  await etape('1.3 Roue sur le bouton : la confirmation reste ouverte jusqu\'à la réponse', async () => {
+    reglage.lenteur = 1200;
+    await pc.locator('#reportes li', { hasText: /^Quantainium ·/ }).locator('[data-act="retirerStock"]').click();
+    await pc.waitForSelector('dialog[open] form[data-form="confirmer"]');
+    await pc.click('dialog[open] button.principal');
+    await pc.waitForTimeout(600);
+    const b = await pc.$('dialog[open] button.principal');
+    assert.ok(b, 'la fenêtre reste ouverte');
+    assert.equal(await b.getAttribute('aria-busy'), 'true');
+    assert.ok(await b.evaluate(x => x.classList.contains('occupe') && x.disabled));
+    await pc.waitForSelector('dialog[open]', { state: 'detached', timeout: 4000 });
+    reglage.lenteur = 0;
+    assert.equal(await pc.locator('#reportes li', { hasText: /^Quantainium ·/ }).count(), 0, 'stock retiré');
+    // Sous 300 ms : pas de roue.
+    await pc.click('[data-act="plier"][data-bloc="participants"]');
+    assert.equal(await pc.$('button.occupe'), null);
+    await pc.click('[data-act="plier"][data-bloc="participants"]');
+  });
+
+  await etape('1.3 Encadrés pliables : clic sur la bande, clavier, état gardé au rechargement', async () => {
+    await pc.click('#lots > h2', { position: { x: 200, y: 20 } });
+    assert.ok(await pc.$('#lots.plie'));
+    assert.equal(await pc.getAttribute('#lots .pli', 'aria-expanded'), 'false');
+    assert.equal(await pc.isVisible('#lots .lot >> nth=0'), false);
+    assert.match(await pc.textContent('#lots > h2 > small'), /^\d+$/, 'replié, le titre garde le nombre de lots');
+    assert.ok(await pc.isVisible('#lots > h2 > small'));
+    await pc.reload(); await pc.waitForSelector('.touches');
+    assert.ok(await pc.$('#lots.plie'), 'toujours replié après rechargement');
+    await pc.focus('#lots .pli'); await pc.keyboard.press('Enter');
+    assert.equal(await pc.$('#lots.plie'), null);
+    assert.equal(await pc.getAttribute('#lots .pli', 'aria-expanded'), 'true');
+  });
+
+  await etape('1.3 Réponse légère : journal chargé à la demande, catalogue pas renvoyé', async () => {
+    reglage.corps = [];
+    await pc.goto(ORIGINE + '#/journal');
+    await pc.waitForSelector('table.journal tbody tr');
+    const etats = reglage.corps.filter(c => c.action === 'etat');
+    assert.ok(etats.length && etats.every(c => c.leger && c.journal && c.catalogue_hash), JSON.stringify(etats));
+    assert.ok((await pc.$$('table.journal tbody tr')).length > 5);
+  });
+
+  await etape('1.3 Démarrage : écran DAWNFALL, puis message clair et relance si le serveur ne répond pas', async () => {
+    reglage.lenteur = 700; reglage.coupure = 'etat'; reglage.nCoupures = 2; reglage.appels = [];
+    await pc.goto(ORIGINE + '#/soiree/' + sid);
+    await pc.reload();
+    await pc.waitForSelector('.chargement img', { timeout: 500 });
+    await pc.waitForSelector('.aide-reseau', { timeout: 6000 });
+    assert.equal(reglage.appels.filter(a => a === 'etat').length, 2, 'une relance automatique');
+    assert.match(await pc.textContent('main'), /n’arrive pas à joindre le serveur/);
+    reglage.lenteur = 0;
+    await pc.click('[data-act="recharger"]');
+    await pc.waitForSelector('.touches', { timeout: 5000 });
+    assert.deepEqual(pc.erreurs, []);
   });
 
   const tel = await ouvrir({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });

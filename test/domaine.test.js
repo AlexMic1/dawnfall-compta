@@ -24,8 +24,11 @@ function jouer(base, qui, action, d = {}) {
 }
 const cid = () => `c${++compteur}`;
 
-function soireeExemple(base) {
+// Par défaut, une soirée d'avant la 1.3 (lot commun) : les tests d'origine vérifient que l'ancienne règle ne change pas.
+// soireeExemple(base, 'acheteur') : une soirée ouverte depuis la 1.3 (stock par acheteur).
+function soireeExemple(base, calcul = '') {
   const { soiree_id } = jouer(base, 'A', 'ouvrirSoiree', { nom: 'Test' });
+  base.Soirees.find(x => x.id === soiree_id).calcul = calcul;
   jouer(base, 'B', 'participer', { soiree_id });
   jouer(base, 'C', 'participer', { soiree_id });
   return soiree_id;
@@ -283,4 +286,87 @@ test('V2 : corriger change le type ou le lot d’une saisie', () => {
   assert.equal(actifs.length, 1);
   assert.equal(actifs[0].type, 'butin');
   assert.equal(actifs[0].lot_id, lot_id);
+});
+
+// ---- 1.3 : stock par acheteur ----
+
+test('1.3 : une nouvelle soirée suit la règle par acheteur ; stock_de, bénéficiaires et partage sont gardés', () => {
+  const base = nouvelleBase();
+  const s = soireeExemple(base, 'acheteur');
+  const { soiree_id: neuve } = jouer(base, 'A', 'ouvrirSoiree', {});
+  assert.equal(base.Soirees.find(x => x.id === neuve).calcul, 'acheteur');
+  const { lot_id } = achat(base, 'A', s, 10, 10000);
+  achat(base, 'B', s, 10, 20000);
+  jouer(base, 'C', 'saisir', { client_id: cid(), soiree_id: s, type: 'vente', lot_id, quantite: 10, montant_total: 50000, stock_de: 'B', beneficiaires: ['C', 'B'] });
+  jouer(base, 'A', 'saisir', { client_id: cid(), soiree_id: s, type: 'perte', lot_id, quantite: 2, stock_de: 'A', partage: true });
+  const [v, p] = base.Mouvements.slice(-2);
+  assert.deepEqual([v.stock_de, v.beneficiaires, p.stock_de, p.partage], ['B', 'C,B', 'A', 'oui']);
+  // Vente : B remboursé 20 000, bénéfice 30 000 entre C et B. Perte de 2 000 partagée entre A, B, C.
+  const soldes = vueSoiree(base, s).soldes;
+  assert.equal(Object.values(soldes).reduce((a, b) => a + b, 0), 0);
+  assert.ok(Math.abs(soldes.B - (20000 + 15000 - 667)) <= 1, String(soldes.B)); // à l'arrondi près
+  assert.throws(() => jouer(base, 'C', 'saisir', { client_id: cid(), soiree_id: s, type: 'vente', lot_id, quantite: 9, montant_total: 1, stock_de: 'A' }), /Stock insuffisant/);
+});
+
+test('1.3 : l\'ancienne règle ignore les champs de la nouvelle', () => {
+  const base = nouvelleBase();
+  const s = soireeExemple(base);
+  const { lot_id } = achat(base, 'A', s, 10, 10000);
+  jouer(base, 'C', 'saisir', { client_id: cid(), soiree_id: s, type: 'vente', lot_id, quantite: 5, montant_total: 9000, stock_de: 'A', beneficiaires: ['C'] });
+  const v = base.Mouvements.at(-1);
+  assert.deepEqual([v.stock_de, v.beneficiaires], ['', '']);
+});
+
+test('1.3 : clôture, chacun garde son stock ; on en ramène une partie, puis on retire le reste', () => {
+  const base = nouvelleBase();
+  const s1 = soireeExemple(base, 'acheteur');
+  const { lot_id } = achat(base, 'A', s1, 46, 276000);
+  achat(base, 'B', s1, 66, 396000);
+  jouer(base, 'A', 'saisir', { client_id: cid(), soiree_id: s1, type: 'vente', lot_id, quantite: 46, montant_total: 734000, stock_de: 'A' });
+  jouer(base, 'A', 'cloturer', { soiree_id: s1 });
+  assert.equal(base.Lots.find(l => l.id === lot_id).etat, 'reporte');
+  const avant = vueSoiree(base, s1).soldes;
+
+  const s2 = soireeExemple(base, 'acheteur');
+  assert.throws(() => jouer(base, 'C', 'ramenerStock', { lot_id, membre_id: 'B', soiree_id: s2, quantite: 70 }), /Quantité/);
+  const r = jouer(base, 'C', 'ramenerStock', { lot_id, membre_id: 'B', soiree_id: s2, quantite: 30 });
+  const rep = base.Mouvements.find(m => m.lot_id === r.lot_id && m.type === 'report');
+  assert.deepEqual([rep.membre_id, Number(rep.quantite), Number(rep.montant_total)], ['B', 30, 180000]);
+  // La soirée d'origine ne change pas d'un aUEC ; il reste 36 SCU à B.
+  assert.deepEqual(vueSoiree(base, s1).soldes, avant);
+  assert.deepEqual(vueSoiree(base, s1).lots[lot_id].stock_par_membre, { B: { quantite: 36, cout: 216000 } });
+  assert.throws(() => jouer(base, 'T', 'rouvrirSoiree', { soiree_id: s1 }), /repris/);
+  // B vend ses 30 SCU ramenés : remboursé 180 000.
+  jouer(base, 'C', 'saisir', { client_id: cid(), soiree_id: s2, type: 'vente', lot_id: r.lot_id, quantite: 30, montant_total: 300000, stock_de: 'B' });
+  assert.equal(vueSoiree(base, s2).soldes.B, 180000 + 40000);
+
+  assert.throws(() => jouer(base, 'C', 'retirerStock', { lot_id, membre_id: 'B' }), /propriétaire/);
+  jouer(base, 'B', 'retirerStock', { lot_id, membre_id: 'B' });
+  assert.equal(base.Lots.find(l => l.id === lot_id).etat, 'repris');
+  assert.deepEqual(vueSoiree(base, s1).soldes, avant);
+});
+
+test('1.3 : annuler un stock ramené le remet dans le stock reporté', () => {
+  const base = nouvelleBase();
+  const s1 = soireeExemple(base, 'acheteur');
+  const { lot_id } = achat(base, 'B', s1, 10, 10000);
+  jouer(base, 'A', 'cloturer', { soiree_id: s1 });
+  const s2 = soireeExemple(base, 'acheteur');
+  const r = jouer(base, 'B', 'ramenerStock', { lot_id, membre_id: 'B', soiree_id: s2 });
+  assert.equal(base.Lots.find(l => l.id === lot_id).etat, 'repris');
+  const transfert = base.Mouvements.find(m => m.type === 'transfert');
+  assert.throws(() => jouer(base, 'B', 'annuler', { mouvement_id: transfert.id }), /annule le report/);
+  const rep = base.Mouvements.find(m => m.lot_id === r.lot_id && m.type === 'report');
+  jouer(base, 'T', 'annuler', { mouvement_id: rep.id });
+  assert.equal(base.Mouvements.find(m => m.id === transfert.id).etat, 'annule');
+  assert.equal(base.Lots.find(l => l.id === lot_id).etat, 'reporte');
+});
+
+test('1.3 : clôture « perdu », la perte reste à chaque propriétaire', () => {
+  const base = nouvelleBase();
+  const s = soireeExemple(base, 'acheteur');
+  const { lot_id } = achat(base, 'A', s, 10, 10000);
+  jouer(base, 'A', 'cloturer', { soiree_id: s, stock: { [lot_id]: { choix: 'perte' } } });
+  assert.equal(base.Lots.find(l => l.id === lot_id).etat, 'termine');
+  assert.deepEqual(vueSoiree(base, s).soldes, {});
 });

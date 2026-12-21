@@ -1,6 +1,6 @@
 # Spec : app de compta des soirées commerce DAWNFALL
 
-**Version décrite : 1.1 (18/12/2026).** Ce fichier fait foi. Il est mis à jour dans la même PR que le code, à chaque version.
+**Version décrite : 1.3 (21/12/2026).** Ce fichier fait foi. Il est mis à jour dans la même PR que le code, à chaque version.
 Historique des versions : [CHANGELOG.md](CHANGELOG.md). Spec d'origine (1.0, archivée) : [Claude Doc](https://claude.ai/artifact/MC6mQiVS6TEogU5kDaCGUw).
 
 ## 1. Objectif
@@ -43,11 +43,27 @@ Partout où un statut s'affiche, le survoler (PC) ou appuyer dessus (téléphone
 
 ## 3. Règles de calcul
 
+Deux règles coexistent. Chaque soirée garde celle avec laquelle elle a été ouverte (colonne `calcul` de l'onglet Soirees) :
+- **Règle par acheteur** (soirées ouvertes depuis la 1.3, 21/12/2026) : chaque acheteur garde son stock dans le lot.
+- **Lot commun** (soirées ouvertes avant la 1.3) : le stock du lot est commun, au coût moyen. Un stock reporté d'avant la 1.3 et repris plus tard garde cette règle.
+
 ### Lots
 
-Un lot = une marchandise dans une soirée. Si 15 membres achètent de l'Atlasium dans la même soirée, il y a 1 lot et 15 achats. Un stock reporté d'une soirée précédente forme un lot à part, même pour la même marchandise. Le vendeur choisit le lot dans lequel il vend.
+Un lot = une marchandise dans une soirée. Si 15 membres achètent de l'Atlasium dans la même soirée, il y a 1 lot et 15 achats.
 
-### Coût, résultat, solde
+### Règle par acheteur (depuis la 1.3)
+
+1. **Chaque acheteur garde ses unités et son argent** dans le lot : quantité achetée (ou ramenée) et prix payé. Le butin entre dans le stock de celui qui le saisit, à coût zéro.
+2. **Une vente ou une perte dit de quel stock elle vient** ("Stock de") : un acheteur du lot, ou "Commun", qui prend dans le stock de chacun au prorata de ce qui lui reste. Le champ est pré-rempli avec le vendeur s'il a du stock. On ne peut pas sortir plus que ce qui reste dans le stock choisi. Une vente sur deux stocks = deux saisies.
+3. **Le coût des unités vendues rembourse leur propriétaire**, à son coût moyen à lui. Le reste de la vente est le bénéfice.
+4. **Qui profite d'une vente** : par défaut, les personnes cochées sur le lot. À la saisie, on peut décocher des personnes ("Ce bénéfice va à"). Le propriétaire du stock vendu garde toujours sa part.
+5. **Une perte reste à celui à qui appartenait le stock**, sauf si on coche "Partager cette perte" en la saisissant : son coût rembourse alors le propriétaire et se partage entre les personnes du lot, propriétaire compris.
+6. **Un stock pas vendu n'est remboursé à personne** et ne compte pas dans le bénéfice : il reste à son acheteur.
+7. **Résultat** = ventes − coût des unités vendues − pertes partagées. Chaque lot montre le détail par acheteur (acheté, sorti, en soute, remboursé) et le bénéfice de chacun.
+
+Exemple (soirée du 21/12) : GhostHunter achète 46 SCU, Vapographe 66 SCU. GhostHunter vend ses 46 SCU depuis son stock : il est remboursé de son achat, et seul le bénéfice se partage. Les 66 SCU de Vapographe restent à Vapographe.
+
+### Coût, résultat, solde (lot commun, soirées d'avant la 1.3 ; points 3 à 6 valables pour les deux règles)
 
 1. **Coût moyen** d'un lot = total payé ÷ quantité entrée (achats + butin). Une vente consomme des unités au coût moyen. Elle ne peut pas dépasser le stock restant du lot.
 2. **Résultat** = ventes − coût moyen × unités vendues − coût des unités perdues. Le stock pas encore vendu n'y compte pas.
@@ -72,7 +88,12 @@ Une marchandise récupérée entre en stock à coût zéro. Personne n'est rembo
 
 ### Clôture et stock invendu
 
-À la clôture, pour chaque lot avec du stock, on choisit : report (avec qui le garde en soute) ou perte. En cas de report, on choisit qui touchera le bénéfice de sa vente : "Ceux de cette soirée" (soirée d'achat) ou "Ceux de la soirée où il sera vendu". Dans les deux cas, les acheteurs d'origine sont remboursés en premier. Le stock reporté apparaît dans la soirée suivante avec sa quantité et son coût, et un bouton "Ramener dans cette soirée". Quand celui qui le garde s'inscrit à une soirée, l'app lui propose de le ramener.
+**Règle par acheteur.** À la clôture, l'app note ce que chacun garde ("Vapographe garde 66 SCU"). Pour chaque lot, on choisit : "Chacun garde son stock" (par défaut) ou "Compter le stock comme perdu" (la perte reste à chacun). Le stock gardé apparaît dans le bloc "Stock reporté" des soirées ouvertes, une ligne par propriétaire, avec :
+1. **Ramener** : le propriétaire (ou un Trésorier, un Admin, un participant) choisit la quantité. Elle entre dans la soirée comme un achat du propriétaire, au coût unitaire d'origine. Le reste attend. On peut ramener plusieurs fois. Le bénéfice de sa vente va aux personnes de la soirée où il est vendu.
+2. **Retirer** : le propriétaire (ou un Trésorier, un Admin) sort le stock de la liste s'il l'a vendu ou gardé hors soirée. Aucun solde ne change.
+Les deux restent visibles dans les saisies de la soirée d'origine ("Sortie de stock") et s'annulent depuis là (annuler un ramener annule aussi l'entrée dans l'autre soirée). Quand le propriétaire s'inscrit à une soirée, l'app lui propose de tout ramener.
+
+**Lot commun (avant la 1.3).** À la clôture, pour chaque lot avec du stock, on choisit : report (avec qui le garde en soute) ou perte. En cas de report, on choisit qui touchera le bénéfice de sa vente : "Ceux de cette soirée" (soirée d'achat) ou "Ceux de la soirée où il sera vendu". Dans les deux cas, les acheteurs d'origine sont remboursés en premier. Le stock reporté apparaît dans la soirée suivante avec sa quantité et son coût, et un bouton "Ramener dans cette soirée". Quand celui qui le garde s'inscrit à une soirée, l'app lui propose de le ramener.
 
 ### Retrait d'un participant
 
@@ -80,8 +101,8 @@ Ses saisies restent dans les chiffres. Il est toujours remboursé de ce qu'il a 
 
 ### Corrections
 
-1. **Corriger une saisie** : tout peut changer, y compris le type (achat, vente, perte, butin), la marchandise ou le lot. L'ancienne ligne est annulée, la nouvelle lui est liée. Un report de stock ne se corrige pas : on l'annule.
-2. **Rouvrir une soirée clôturée** (Trésorier, Admin) : les pertes automatiques de la clôture sont annulées, on corrige, puis on reclôture avec d'autres choix. Impossible si son stock reporté a déjà été repris ailleurs.
+1. **Corriger une saisie** : tout peut changer, y compris le type (achat, vente, perte, butin), la marchandise ou le lot, le stock d'origine et les bénéficiaires. L'ancienne ligne est annulée, la nouvelle lui est liée. Un report de stock ne se corrige pas : on l'annule.
+2. **Rouvrir une soirée clôturée** (Trésorier, Admin) : les pertes automatiques de la clôture sont annulées, on corrige, puis on reclôture avec d'autres choix. Impossible si son stock reporté a déjà été repris, ramené ou retiré ailleurs (il faut d'abord l'annuler).
 3. **Renommer ou fusionner des marchandises** : la fusion déplace tous les lots vers la marchandise gardée. Les deux doivent avoir la même unité. L'ancien nom devient un autre nom de la marchandise gardée.
 4. **Renommer une soirée.**
 
@@ -93,10 +114,10 @@ Un Admin peut effacer une vieille soirée seulement si elle est clôturée, sans
 
 L'app marche sur PC (deuxième écran en jeu) et sur téléphone. Sur téléphone, la navigation est une barre d'onglets en bas.
 
-1. **Connexion** : "Se connecter avec Discord".
+1. **Connexion** : "Se connecter avec Discord". Au lancement, écran DAWNFALL (logo, "Compta", barre discrète) jusqu'à l'arrivée des données. Si l'appareil ne joint pas le serveur, l'app réessaie une fois toute seule, puis affiche "Ton appareil n'arrive pas à joindre le serveur de l'app" avec les pistes (autre réseau, VPN ou bloqueur, réglages iPhone, ouvrir hors de Discord) et "Réessayer".
 2. **Soirées** (accueil) : les soirées ouvertes, avec "Ouvrir une soirée". Un bandeau rappelle les virements que je dois encore.
-3. **Soirée** : retour aux soirées, Renommer, Clôturer (ou Rouvrir). Quatre grosses touches : Achat, Vente, Perte, Butin. Bénéfice de la soirée et ma part. Participants, avec "Ajouter un membre". Lots avec "Partagent le bénéfice :" et pastilles par personne (acheteurs verrouillés). Stock reporté. Qui vire combien à qui, avec Réglé et "Pas réglé en fait". Saisies : filtre Toutes / Mes saisies, recherche, Corriger, Annuler. Chaque encadré a un bandeau d'en-tête (filet orange, compteur à droite). Sur PC, Lots, Saisies et Stock reporté défilent à l'intérieur, titre collé en haut. Sur téléphone, les saisies s'arrêtent à 10, puis "Voir plus". À la clôture, "Même choix pour tous les lots".
-4. **Saisie** : marchandise (liste du catalogue, FR ou EN), quantité, prix en total ou par unité (bascule et unité écrite dans le champ), qui a payé ou encaissé, lieu facultatif. Pour une vente, choix du lot avec son stock.
+3. **Soirée** : retour aux soirées, Renommer, Clôturer (ou Rouvrir). Quatre grosses touches : Achat, Vente, Perte, Butin. Bénéfice de la soirée et ma part. Participants, avec "Ajouter un membre". Lots avec "Partagent le bénéfice :" et pastilles par personne (acheteurs verrouillés) ; règle par acheteur : "Détail par acheteur" dépliable. Stock reporté, une ligne par propriétaire avec Ramener et Retirer. Qui vire combien à qui, avec Réglé et "Pas réglé en fait". Saisies : filtre Toutes / Mes saisies, recherche, Corriger, Annuler. Chaque encadré a un bandeau d'en-tête (filet orange, compteur à droite). Un clic sur le bandeau (ou sur sa flèche, au clavier) replie ou rouvre l'encadré ; replié, le compteur reste visible ; l'état est gardé sur l'appareil. Sur PC, Lots, Saisies et Stock reporté défilent à l'intérieur, titre collé en haut. Sur téléphone, les saisies s'arrêtent à 10, puis "Voir plus". À la clôture, "Même choix pour tous les lots".
+4. **Saisie** : marchandise (liste du catalogue, FR ou EN), quantité, prix en total ou par unité (bascule et unité écrite dans le champ), qui a payé ou encaissé, lieu facultatif. Pour une vente, choix du lot avec son stock. Règle par acheteur : "Stock de" (vente, perte), "Ce bénéfice va à" (vente), "Partager cette perte" (perte).
 5. **Mon solde** : ce que je dois et ce qu'on me doit, toutes soirées confondues. Trésoriers et Admins voient tout le monde.
 6. **Historique** : soirées passées, badge "Reste à régler", bouton Purger (Admin).
 7. **Journal** : chaque action en phrase lisible, avec auteur et heure, groupée par jour.
@@ -131,10 +152,12 @@ Mise en service et mise à jour du script : [DEPLOIEMENT.md](DEPLOIEMENT.md). É
 3. Rien ne s'efface, sauf la purge : annuler marque la ligne "annulée", elle reste au journal.
 4. **Affichage immédiat** : une nouvelle saisie apparaît tout de suite, marquée "envoi…", puis se confirme. Les envois partent un par un, dans l'ordre. En cas d'échec, la ligne reste avec "Réessayer" (et "Modifier" si le serveur a refusé). Une coupure réseau ne propose pas "Modifier" : la saisie a pu arriver, et "Réessayer" ne crée pas de doublon grâce à son identifiant. Quitter la page avec un envoi en cours déclenche un avertissement. Les corrections restent bloquantes (on attend la réponse).
 5. La page recharge après chaque action, et toutes les 30 secondes si l'onglet est affiché, sauf pendant un envoi.
-6. Retirer l'accès à un membre bloque sa connexion mais garde ses lignes et son solde.
-7. Tout texte qui commence par = + − ou @ est neutralisé avant d'être écrit dans le Sheet.
-8. Sauvegarde : l'historique des versions du Google Sheet. Il n'y a pas de copie automatique, car le script n'a accès qu'à ce fichier.
-9. Risques restants : vol du compte Google corpo (à protéger par la validation en deux étapes), erreur dans le code (couverte par les tests automatiques, la simulation de soirées aléatoires et le test rapide `npm run rapide`).
+6. **Réactivité (1.3)** : le script lit chaque onglet en un seul appel et garde la base 2 minutes en cache. Chaque écriture change la "génération" du cache : on ne relit jamais une base périmée après une saisie. Une modification faite **à la main dans le Sheet** apparaît dans l'app au plus 2 minutes après. Le script n'écrit que les lignes qui changent. La réponse ne renvoie le catalogue que s'il a changé, et le journal seulement sur l'écran Journal. Le temps passé dans le script s'affiche dans Gestion > Temps de réponse.
+7. **Bouton occupé** : si une action dure plus de 300 ms, une roue apparaît dans le bouton cliqué, qui ne réagit plus jusqu'à la réponse. Une fenêtre de confirmation reste ouverte jusqu'à la fin de l'action.
+8. Retirer l'accès à un membre bloque sa connexion mais garde ses lignes et son solde.
+9. Tout texte qui commence par = + − ou @ est neutralisé avant d'être écrit dans le Sheet.
+10. Sauvegarde : l'historique des versions du Google Sheet. Il n'y a pas de copie automatique, car le script n'a accès qu'à ce fichier.
+11. Risques restants : vol du compte Google corpo (à protéger par la validation en deux étapes), erreur dans le code (couverte par les tests automatiques, la simulation de soirées aléatoires et le test rapide `npm run rapide`).
 
 ## 8. Hors périmètre
 

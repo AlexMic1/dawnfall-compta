@@ -104,5 +104,100 @@ test('catalogue : l\'onglet Catalogue (base de la corpo) est envoyé à la page,
   const sa = g.appeler('connexion', { code: 'A' }).data.session;
   assert.deepEqual(g.appeler('etat', {}, sa).data.catalogue, []); // pas d'onglet : la page garde sa liste de secours
   g.SpreadsheetApp.getActiveSpreadsheet().insertSheet('Catalogue').getRange(1, 1, 4, 2).setValues([['EN', 'FR'], ['Iron', 'Fer'], ['Agricium', 'Agricium'], ['', '']]);
+  g.cache.clear(); // modification à la main : visible une fois le cache expiré (2 minutes en vrai)
   assert.deepEqual(g.appeler('etat', {}, sa).data.catalogue, [['Iron', 'Fer'], ['Agricium', 'Agricium']]);
+});
+
+// ---- 1.3 : réactivité (points 46 à 48) ----
+
+test('1.3 cache : une lecture ne touche plus le Sheet, une écriture le vide, une modif à la main attend l\'expiration', () => {
+  const g = fauxGoogle({ serveurs: [{ id: 'dawnfall' }] });
+  const sa = g.appeler('connexion', { code: 'A' }).data.session;
+  g.appeler('etat', {}, sa);
+  const n0 = g.compter();
+  g.appeler('etat', {}, sa);
+  assert.equal(g.compter(), n0, 'la 2e lecture vient du cache');
+  const sid = g.appeler('ouvrirSoiree', { nom: 'Soirée cache' }, sa).data.resultat.soiree_id;
+  // Après l'écriture, la lecture suivante voit la nouvelle soirée.
+  assert.ok(g.appeler('etat', {}, sa).data.soirees.some(s => s.id === sid));
+  // Une ligne ajoutée à la main n'apparaît pas tout de suite, puis apparaît quand le cache expire.
+  const soirees = g.feuilles.Soirees.cellules;
+  const ligne = soirees[1].slice(); ligne[0] = 'Smain'; soirees.push(ligne);
+  assert.ok(!g.appeler('etat', {}, sa).data.soirees.some(s => s.id === 'Smain'));
+  g.cache.clear();
+  assert.ok(g.appeler('etat', {}, sa).data.soirees.some(s => s.id === 'Smain'));
+});
+
+test('1.3 cache : une lecture partie avant une écriture ne remet pas de données périmées', () => {
+  const g = fauxGoogle({ serveurs: [{ id: 'dawnfall' }] });
+  const sa = g.appeler('connexion', { code: 'A' }).data.session;
+  // Lecture lente : on lit le Sheet sous la génération courante…
+  const genAvant = g.cache.get('gen');
+  const vieux = require('node:vm').runInContext('lireSheet()', g);
+  // … pendant qu'une écriture passe.
+  g.appeler('ouvrirSoiree', { nom: 'Pendant la lecture' }, sa);
+  // La lecture lente range son résultat sous l'ancienne génération (comme chargerBase le ferait).
+  g.cache.set(`base:${genAvant}:n`, '1'); g.cache.set(`base:${genAvant}:0`, JSON.stringify(vieux));
+  assert.ok(g.appeler('etat', {}, sa).data.soirees.some(s => s.nom === 'Pendant la lecture'));
+});
+
+test('1.3 écriture ciblée : une saisie n\'écrit que ses lignes, le Sheet reste identique à une réécriture complète', () => {
+  const g = fauxGoogle({ serveurs: [{ id: 'dawnfall' }] });
+  const sa = g.appeler('connexion', { code: 'A' }).data.session;
+  const sb = g.appeler('connexion', { code: 'B' }).data.session;
+  const sid = g.appeler('ouvrirSoiree', { nom: 'S' }, sa).data.resultat.soiree_id;
+  g.appeler('participer', { soiree_id: sid }, sb);
+  const m = g.appeler('ajouterMarchandise', { nom: 'Fer', unite: 'SCU' }, sa).data.resultat.marchandise_id;
+  for (let i = 0; i < 20; i++) g.appeler('saisir', { client_id: 'c' + i, soiree_id: sid, type: 'achat', marchandise_id: m, quantite: 1, montant_total: 10 }, i % 2 ? sb : sa);
+  const ecrites = [];
+  const f = g.feuilles.Mouvements; const gr = f.getRange;
+  f.getRange = (l, c, n, k) => { const r = gr(l, c, n, k); const sv = r.setValues; r.setValues = v => { ecrites.push([l, v.length]); return sv.call(r, v); }; return r; };
+  const id = g.appeler('etat', {}, sa).data.mouvements[3].id;
+  g.appeler('annuler', { mouvement_id: id }, sa);
+  f.getRange = gr;
+  assert.deepEqual(ecrites, [[5, 1]], 'une seule ligne réécrite (la 4e saisie, ligne 5 du Sheet)');
+  // Le Sheet est identique à ce que donnerait une réécriture complète.
+  const avant = JSON.stringify(Object.fromEntries(Object.entries(g.feuilles).map(([k, v]) => [k, v.cellules])));
+  require('node:vm').runInContext('installer()', g);
+  const apres = JSON.stringify(Object.fromEntries(Object.entries(g.feuilles).map(([k, v]) => [k, v.cellules])));
+  assert.equal(apres, avant);
+});
+
+test('1.3 écriture ciblée : renommer un membre met à jour ses pseudos partout, une fusion vide les lignes en trop', () => {
+  const g = fauxGoogle({ serveurs: [{ id: 'dawnfall' }] });
+  const sa = g.appeler('connexion', { code: 'A' }).data.session;
+  const sid = g.appeler('ouvrirSoiree', { nom: 'S' }, sa).data.resultat.soiree_id;
+  const m1 = g.appeler('ajouterMarchandise', { nom: 'Fer', unite: 'SCU' }, sa).data.resultat.marchandise_id;
+  const m2 = g.appeler('ajouterMarchandise', { nom: 'Fer bis', unite: 'SCU' }, sa).data.resultat.marchandise_id;
+  g.appeler('saisir', { client_id: 'x', soiree_id: sid, type: 'achat', marchandise_id: m1, quantite: 1, montant_total: 10 }, sa);
+  g.appeler('changerPseudo', { pseudo: 'Ghost' }, sa);
+  const col = g.feuilles.Mouvements.cellules[0].indexOf('membre_id_pseudo');
+  assert.equal(g.feuilles.Mouvements.cellules[1][col], 'Ghost');
+  const r = g.appeler('fusionnerMarchandises', { source_id: m2, cible_id: m1 }, sa);
+  assert.equal(r.ok, true, r.erreur);
+  assert.equal(g.feuilles.Marchandises.cellules.length, 2, 'en-tête + 1 marchandise');
+  // Le journal garde le pseudo du moment (il ne fait qu'ajouter des lignes, comme avant) : on compare le reste.
+  const photo = () => JSON.stringify(Object.fromEntries(Object.entries(g.feuilles).filter(([k]) => k !== 'Journal').map(([k, v]) => [k, v.cellules])));
+  const avant = photo();
+  require('node:vm').runInContext('installer()', g);
+  assert.equal(photo(), avant);
+});
+
+test('1.3 réponse légère : catalogue seulement s\'il a changé, journal seulement sur demande, temps du serveur', () => {
+  const g = fauxGoogle({ serveurs: [{ id: 'dawnfall' }] });
+  const sa = g.appeler('connexion', { code: 'A' }).data.session;
+  g.SpreadsheetApp.getActiveSpreadsheet().insertSheet('Catalogue').getRange(1, 1, 2, 2).setValues([['Iron', 'Fer'], ['Gold', 'Or']]);
+  g.cache.clear();
+  const complet = g.appeler('etat', {}, sa);
+  assert.ok(complet.data.journal && complet.data.catalogue, 'ancienne page : réponse complète');
+  assert.equal(typeof complet.temps, 'number');
+  const r1 = g.appeler('etat', {}, sa, { leger: true });
+  assert.deepEqual(r1.data.catalogue, [['Iron', 'Fer'], ['Gold', 'Or']]);
+  assert.equal(r1.data.journal, undefined);
+  const r2 = g.appeler('etat', {}, sa, { leger: true, catalogue_hash: r1.data.catalogue_hash, journal: true });
+  assert.equal(r2.data.catalogue, undefined);
+  assert.ok(Array.isArray(r2.data.journal));
+  const ecr = g.appeler('ouvrirSoiree', { nom: 'S' }, sa, { leger: true, catalogue_hash: r1.data.catalogue_hash });
+  assert.equal(ecr.data.etat.catalogue, undefined);
+  assert.equal(ecr.data.etat.journal, undefined);
 });
