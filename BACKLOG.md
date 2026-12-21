@@ -25,6 +25,8 @@ Rangé le 18/12 : les points 1 à 33 sont livrés dans la 1.1 (section Fait). Ou
 
 55. **Plier / déplier les encadrés** (demandé par Alex le 21/12, page seulement). Clic sur la bande de titre d'un encadré (Participants, Lots, Stock reporté, Qui doit régler quoi à qui, Saisies…) pour le replier ou le rouvrir. Flèche dans la bande qui montre l'état. Replié, la bande garde un résumé ("Lots : 3", "Stock reporté : 2 lots"). L'état est gardé dans le navigateur, par encadré. Par défaut tout est ouvert. Accessible au clavier (bouton avec aria-expanded).
 
+56. **Roue de chargement sur le bouton cliqué** (demandé par Alex le 21/12, page seulement). Aujourd'hui, seules les saisies montrent une roue ; les autres actions (participer, clôturer, régler, règle de partage, ramener…) n'affichent qu'un message "Envoi en cours…" en bas. Nouveau : si l'action dure plus de 300 ms, une petite roue animée apparaît dans le bouton cliqué, à la place de son icône ou à côté du texte. Le bouton est grisé et ne réagit plus jusqu'à la réponse (aria-busy). Rien sous 300 ms, pour éviter le clignotement. Sans animation si le système demande moins de mouvement (la roue devient un point qui pulse lentement ou un texte "…").
+
 ### Réactivité (demandé par Alex le 18/12 : "c'est bien mais c'est LENT")
 
 **1.3** = points 46 à 48, choisis selon la mesure du point 44 (livrée en 1.2 : Gestion > Temps de réponse). Script à recoller.
