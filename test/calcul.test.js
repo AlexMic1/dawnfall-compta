@@ -157,3 +157,64 @@ test('montants rapides', () => {
   assert.equal(lireMontant('abc'), null);
   assert.equal(lireMontant('-5'), null);
 });
+
+// ---- 1.3 : stock par acheteur (soirées ouvertes depuis la 1.3) ----
+const parAcheteur = (lots, mouvements) => calculerSoiree({ ordre: ['G', 'N', 'V', 'A', 'B', 'C', 'D'], calcul: 'acheteur', lots, mouvements });
+const de = (m, stock_de, extra = {}) => ({ ...m, stock_de, ...extra });
+
+test('1.3 cas réel du 21/12 : je vends mes 46 SCU, le stock de Vapographe ne me coûte rien', () => {
+  const r = parAcheteur([lot('L', ['G', 'N', 'V'])], [achat('L', 'G', 40, 240000), achat('L', 'G', 6, 36000), achat('L', 'V', 66, 396000), de(vente('L', 'G', 46, 734000), 'G')]);
+  // G se rembourse 276 000, encaisse 734 000, le bénéfice de 458 000 se partage à trois.
+  assert.deepEqual(r.soldes, { G: -305334, N: 152667, V: 152667 });
+  assert.equal(r.resultat, 458000);
+  assert.deepEqual(r.lots.L.stock_par_membre, { V: { quantite: 66, cout: 396000 } });
+  // Même saisies, ancienne règle (lot commun) : G devait ~468 000.
+  assert.equal(calculerSoiree({ ordre: ['G', 'N', 'V'], lots: [lot('L', ['G', 'N', 'V'])], mouvements: [achat('L', 'G', 40, 240000), achat('L', 'G', 6, 36000), achat('L', 'V', 66, 396000), vente('L', 'G', 46, 734000)] }).soldes.G, -467977);
+});
+
+test('1.3 vente « commun » : prise au prorata de ce qui reste à chacun, chacun à son coût', () => {
+  const r = parAcheteur([lot('L', ['A', 'B'])], [achat('L', 'A', 40, 240000), achat('L', 'B', 60, 480000), vente('L', 'C', 50, 600000)]);
+  // 20 SCU de A (120 000) et 30 de B (240 000) ; bénéfice 240 000 partagé entre A et B.
+  assert.deepEqual(r.soldes, { A: 240000, B: 360000, C: -600000 });
+  assert.equal(Object.values(r.soldes).reduce((a, b) => a + b, 0), 0);
+});
+
+test('1.3 vendre le stock d\'un autre : il est remboursé, le vendeur verse', () => {
+  const r = parAcheteur([lot('L', ['A', 'B'])], [achat('L', 'A', 10, 10000), achat('L', 'B', 10, 20000), de(vente('L', 'A', 10, 50000), 'B')]);
+  assert.deepEqual(r.soldes, { A: -35000, B: 35000 });
+  assert.deepEqual(r.lots.L.stock_par_membre, { A: { quantite: 10, cout: 10000 } });
+});
+
+test('1.3 stock insuffisant chez le propriétaire choisi : refusé', () => {
+  assert.throws(() => parAcheteur([lot('L', ['A', 'B'])], [achat('L', 'A', 10, 10000), achat('L', 'B', 50, 50000), de(vente('L', 'B', 20, 30000), 'A')]), /Stock insuffisant/);
+});
+
+test('1.3 perte : à la charge du propriétaire, sauf si elle est partagée', () => {
+  const seul = parAcheteur([lot('L', ['A', 'B'])], [achat('L', 'A', 10, 10000), de(perte('L', 'A', 4), 'A')]);
+  assert.deepEqual(seul.soldes, {});
+  assert.equal(seul.lots.L.stock, 6);
+  const partagee = parAcheteur([lot('L', ['A', 'B'])], [achat('L', 'A', 10, 10000), de(perte('L', 'A', 4), 'A', { partage: 'oui' })]);
+  // 4 000 de perte : A est remboursé puis en porte la moitié ; B en porte l'autre moitié.
+  assert.deepEqual(partagee.soldes, { A: 2000, B: -2000 });
+  assert.equal(partagee.resultat, -4000);
+});
+
+test('1.3 bénéfice choisi par vente : seulement les cochés, plus le propriétaire du stock', () => {
+  const r = parAcheteur([lot('L', ['A', 'B', 'C'])], [achat('L', 'A', 10, 10000), de(vente('L', 'B', 10, 40000), 'A', { beneficiaires: 'B' })]);
+  // Bénéfice 30 000 entre B (coché) et A (propriétaire) ; C n'était pas là pour cette vente.
+  assert.deepEqual(r.soldes, { A: 25000, B: -25000 });
+  assert.deepEqual(r.benefice, { A: 15000, B: 15000 });
+});
+
+test('1.3 butin : stock à coût zéro de celui qui l\'a récupéré ; transfert : sort sans argent', () => {
+  const r = parAcheteur([lot('L', ['A', 'B'])], [butin('L', 'B', 5), de(vente('L', 'A', 2, 1000), 'B'), de({ lot_id: 'L', type: 'transfert', quantite: 3, montant_total: 0, membre_id: 'B' }, 'B')]);
+  assert.deepEqual(r.soldes, { A: -500, B: 500 });
+  assert.equal(r.lots.L.stock, 0);
+});
+
+test('1.3 un lot repris d\'avant la 1.3 garde l\'ancienne règle dans une nouvelle soirée', () => {
+  const ancien = { ...lot('L1', ['A', 'B']), calcul: '' };
+  const r = calculerSoiree({ ordre, calcul: 'acheteur', lots: [ancien, lot('L2', ['A', 'B'])], mouvements: [achat('L1', 'A', 10, 10000), achat('L1', 'B', 10, 30000), vente('L1', 'C', 10, 40000), achat('L2', 'A', 5, 5000), de(vente('L2', 'B', 5, 6000), 'A')] });
+  // L1 commun : coût moyen 2 000, A +5 000 +10 000, B +15 000 +10 000, C -40 000 ; L2 : A +5 000 +500, B -6 000 +500.
+  assert.deepEqual(r.soldes, { A: 20500, B: 19500, C: -40000 });
+});

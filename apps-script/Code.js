@@ -7,11 +7,11 @@
 const SCHEMA = {
   Membres: ['id', 'discord_id', 'pseudo', 'statut', 'etat_acces', 'fondateur', 'demande_le', 'valide_par', 'valide_le'],
   Marchandises: ['id', 'nom', 'unite', 'cree_par', 'cree_le', 'alias'],
-  Soirees: ['id', 'nom', 'ouverte_par', 'ouverte_le', 'etat', 'cloturee_par', 'cloturee_le'],
+  Soirees: ['id', 'nom', 'ouverte_par', 'ouverte_le', 'etat', 'cloturee_par', 'cloturee_le', 'calcul'],
   Participants: ['soiree_id', 'membre_id', 'etat', 'redistribuer_part', 'ajoute_le', 'retire_par', 'retire_le'],
   Lots: ['id', 'soiree_id', 'marchandise_id', 'lot_origine_id', 'regle_benefice', 'regle_pertes', 'etat', 'garde_par', 'cree_par', 'cree_le'],
   Concernes: ['lot_id', 'membre_id', 'actif', 'parts', 'modifie_par', 'modifie_le'],
-  Mouvements: ['id', 'client_id', 'version_de', 'soiree_id', 'lot_id', 'type', 'quantite', 'montant_total', 'membre_id', 'lieu', 'cause', 'etat', 'saisi_par', 'saisi_le'],
+  Mouvements: ['id', 'client_id', 'version_de', 'soiree_id', 'lot_id', 'type', 'quantite', 'montant_total', 'membre_id', 'lieu', 'cause', 'etat', 'saisi_par', 'saisi_le', 'stock_de', 'beneficiaires', 'partage'],
   Virements: ['id', 'soiree_id', 'de_membre', 'a_membre', 'montant', 'type', 'origine_mouvement_id', 'etat', 'regle_par', 'regle_le'],
   Journal: ['horodatage', 'membre_id', 'action', 'cible', 'detail'],
 };
