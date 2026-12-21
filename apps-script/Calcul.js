@@ -116,6 +116,7 @@ function calculerParAcheteur(entree) {
     const ligne = id => (detail[id] = detail[id] || { achete: 0, achete_cout: 0, sorti: 0, rembourse: 0 });
     let resultat = 0;
     let entrees = 0, coutEntrees = 0;
+    const beneficeLot = {};
 
     // Partage un montant (bénéfice ou perte) entre des membres, au prorata de leurs parts.
     const partager = (montant, ids) => {
@@ -125,6 +126,7 @@ function calculerParAcheteur(entree) {
         const part = montant * partsDe(id) / tot;
         ajouter(id, part);
         benefice[id] = (benefice[id] || 0) + part;
+        beneficeLot[id] = (beneficeLot[id] || 0) + part;
         parts[id] = (parts[id] || 0) + partsDe(id);
       }
     };
@@ -188,7 +190,7 @@ function calculerParAcheteur(entree) {
     lots[lot.id] = {
       cout_moyen: entrees > 0 ? coutEntrees / entrees : 0,
       stock: Object.values(reste).reduce((a, s) => a + s.quantite, 0),
-      resultat, stock_par_membre: reste, detail,
+      resultat, stock_par_membre: reste, detail, benefice: arrondirTout(beneficeLot),
     };
   }
 
