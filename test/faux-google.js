@@ -3,25 +3,31 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 
-function fauxGoogle({ serveurs }) {
+function fauxGoogle({ serveurs, sansCache = false }) {
+  let ctx_cache;
   const feuilles = {};
   const feuille = nom => {
     const cellules = []; // lignes de tableaux
-    return {
+    const objet = {
+      appels: 0,
       getLastRow: () => cellules.length,
       getLastColumn: () => Math.max(0, ...cellules.map(l => (l || []).length)),
       getMaxRows: () => 1000, getMaxColumns: () => 26,
       setFrozenRows() {},
+      getDataRange() { return this.getRange(1, 1, cellules.length, this.getLastColumn()); },
       getRange: (ligne, col, n, m) => ({
-        setValues(v) { v.forEach((l, i) => { cellules[ligne - 1 + i] = l.map(x => (typeof x === 'string' && x.startsWith("'") ? x.slice(1) : x)); }); return this; },
-        getValues: () => cellules.slice(ligne - 1, ligne - 1 + n).map(l => l.slice(col - 1, col - 1 + m)),
+        setValues(v) { objet.appels++; v.forEach((l, i) => { cellules[ligne - 1 + i] = l.map(x => (typeof x === 'string' && x.startsWith("'") ? x.slice(1) : x)); }); return this; },
+        getValues: () => (objet.appels++, cellules).slice(ligne - 1, ligne - 1 + n).map(l => l.slice(col - 1, col - 1 + m)),
         setFontWeight() { return this; }, setNumberFormat() { return this; },
-        clearContent() { if (ligne - 1 + n >= cellules.length) cellules.length = ligne - 1; else for (let i = 0; i < n; i++) cellules[ligne - 1 + i] = []; return this; },
+        clearContent() { objet.appels++; if (ligne - 1 + n >= cellules.length) cellules.length = ligne - 1; else for (let i = 0; i < n; i++) cellules[ligne - 1 + i] = []; return this; },
       }),
       cellules,
     };
+    return objet;
   };
   const props = {};
+  const cache = new Map(); // faux cache : pas d'expiration
+  ctx_cache = cache;
   let uuid = 0;
   const ctx = {
     console,
@@ -29,6 +35,11 @@ function fauxGoogle({ serveurs }) {
     PropertiesService: { getScriptProperties: () => ({
       getProperties: () => ({ ...props }), getProperty: k => props[k] ?? null,
       setProperty: (k, v) => { props[k] = v; }, deleteProperty: k => { delete props[k]; },
+    }) },
+    CacheService: { getScriptCache: () => (sansCache ? null : {
+      get: k => cache.get(k) ?? null, put: (k, v) => { cache.set(k, v); },
+      getAll: ks => Object.fromEntries(ks.filter(k => cache.has(k)).map(k => [k, cache.get(k)])),
+      putAll: o => { for (const [k, v] of Object.entries(o)) cache.set(k, v); },
     }) },
     LockService: { getScriptLock: () => ({ tryLock: () => true, waitLock() {}, releaseLock() {} }) },
     Utilities: { getUuid: () => `${String(++uuid).padStart(8, "0")}-aaaa-bbbb` },
@@ -44,7 +55,10 @@ function fauxGoogle({ serveurs }) {
   vm.createContext(ctx);
   for (const f of ['Calcul.js', 'Domaine.js', 'Code.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '../apps-script', f), 'utf8'), ctx, { filename: f });
   vm.runInContext('installer()', ctx);
-  ctx.appeler = (action, donnees, session) => vm.runInContext('doPost', ctx)({ postData: { contents: JSON.stringify({ action, donnees, session }) } });
+  ctx.appeler = (action, donnees, session, extra = {}) => vm.runInContext('doPost', ctx)({ postData: { contents: JSON.stringify({ action, donnees, session, ...extra }) } });
+  ctx.cache = ctx_cache;
+  // Compte les appels au Sheet (lectures et écritures), pour les tests de réactivité.
+  ctx.compter = () => { let n = 0; for (const f of Object.values(feuilles)) n += f.appels; return n; };
   ctx.feuilles = feuilles;
   return ctx;
 }

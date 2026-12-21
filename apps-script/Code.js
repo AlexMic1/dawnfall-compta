@@ -2,7 +2,7 @@
 // Propriétés du script à renseigner (Paramètres du projet > Propriétés du script) :
 //   DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, DISCORD_GUILD_ID, REDIRECT_URI
 
-/* global traiter, vue, neutraliser, Refus */
+/* global traiter, vue, neutraliser, Refus, CacheService */
 
 const SCHEMA = {
   Membres: ['id', 'discord_id', 'pseudo', 'statut', 'etat_acces', 'fondateur', 'demande_le', 'valide_par', 'valide_le'],
@@ -39,11 +39,13 @@ function installer() {
     f.setFrozenRows(1);
     f.getRange(1, 1, f.getMaxRows(), f.getMaxColumns()).setNumberFormat('@');
   }
-  enregistrer(chargerBase(), Object.keys(SCHEMA), {}, true);
+  enregistrer(lireSheet(), Object.keys(SCHEMA), {}, true);
+  nouvelleGeneration();
 }
 
 function doPost(e) {
   let reponse;
+  const t0 = Date.now();
   try {
     const req = JSON.parse(e.postData.contents);
     reponse = { ok: true, data: router(req) };
@@ -51,6 +53,7 @@ function doPost(e) {
     if (err instanceof Refus) reponse = { ok: false, erreur: err.message };
     else { console.error(err && err.stack || err); reponse = { ok: false, erreur: 'Erreur du serveur, réessaie.' }; }
   }
+  reponse.temps = Date.now() - t0; // temps passé dans le script, lu par la mesure des temps de la page
   return ContentService.createTextOutput(JSON.stringify(reponse)).setMimeType(ContentService.MimeType.JSON);
 }
 
@@ -61,7 +64,7 @@ function router(req) {
 
   if (req.action === 'etat') {
     const base = chargerBase();
-    return vue(base, base.Membres.find(m => m.id === membreId));
+    return alleger(vue(base, base.Membres.find(m => m.id === membreId)), req);
   }
   if (req.action === 'deconnexion') { PropertiesService.getScriptProperties().deleteProperty('sess:' + req.session); return {}; }
 
@@ -70,11 +73,12 @@ function router(req) {
   try {
     const base = chargerBase();
     const tailles = Object.fromEntries(Object.keys(SCHEMA).map(o => [o, base[o].length]));
+    const avant = lignesFeuilles(base);
     const moi = base.Membres.find(m => m.id === membreId);
     const ctx = { moi, maintenant: new Date().toISOString(), nouvelId: p => p + Utilities.getUuid().slice(0, 8) };
     const r = traiter(base, ctx, req.action, req.donnees || {});
-    enregistrer(base, r.modifies, tailles);
-    return { resultat: r.resultat, etat: vue(base, moi) };
+    try { enregistrer(base, r.modifies, tailles, false, avant); } finally { nouvelleGeneration(); }
+    return { resultat: r.resultat, etat: alleger(vue(base, moi), req) };
   } finally {
     verrou.releaseLock();
   }
@@ -99,6 +103,7 @@ function connexion(d) {
   try {
     const base = chargerBase();
     const tailles = Object.fromEntries(Object.keys(SCHEMA).map(o => [o, base[o].length]));
+    const avant = lignesFeuilles(base);
     const maintenant = new Date().toISOString();
     let moi = base.Membres.find(m => m.discord_id === String(user.id));
     let modifie = false;
@@ -117,7 +122,7 @@ function connexion(d) {
     }
     if (modifie) {
       base.Journal.push({ horodatage: maintenant, membre_id: moi.id, action: 'connexion', cible: moi.id, detail: JSON.stringify({ etat_acces: moi.etat_acces }) });
-      enregistrer(base, ['Membres', 'Journal'], tailles);
+      try { enregistrer(base, ['Membres', 'Journal'], tailles, false, avant); } finally { nouvelleGeneration(); }
     }
     const session = Utilities.getUuid() + Utilities.getUuid();
     nettoyerSessions();
@@ -149,20 +154,81 @@ function nettoyerSessions() {
   }
 }
 
+// ---- Réponse plus légère (point 48) ----
+// La page envoie « leger », l'empreinte du catalogue qu'elle a déjà, et « journal » quand elle affiche le journal.
+// Sans « leger » (ancienne page), la réponse reste complète.
+function alleger(etat, req) {
+  if (!req.leger || !etat || !etat.soirees) return etat;
+  const h = empreinte(JSON.stringify(etat.catalogue || []));
+  etat.catalogue_hash = h;
+  if (req.catalogue_hash === h) delete etat.catalogue;
+  if (!req.journal) delete etat.journal;
+  return etat;
+}
+function empreinte(t) {
+  let h = 5381;
+  for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
+  return h.toString(36) + ':' + t.length;
+}
+
 // ---- Sheet ----
 
+// Cache de la base (point 46) : 2 minutes. Chaque écriture change la « génération » : l'ancien cache n'est plus lu.
+// Une lecture lancée avant une écriture range son résultat sous l'ancienne génération : jamais relu, donc jamais périmé.
+// Une modification faite à la main dans le Sheet apparaît dans l'app au plus 2 minutes après.
+const CACHE_S = 120;
+const MORCEAU = 30000; // caractères par entrée du cache (limite Google : 100 Ko par entrée)
+const leCache = () => { try { return CacheService.getScriptCache(); } catch (e) { return null; } };
+function generation(cache) {
+  let g = cache.get('gen');
+  if (!g) { g = Utilities.getUuid().slice(0, 8); cache.put('gen', g, 21600); }
+  return g;
+}
+function nouvelleGeneration() {
+  const cache = leCache();
+  if (cache) cache.put('gen', Utilities.getUuid().slice(0, 8), 21600);
+}
+
 function chargerBase() {
+  const cache = leCache();
+  const gen = cache && generation(cache);
+  if (cache) {
+    const n = Number(cache.get(`base:${gen}:n`));
+    if (n) {
+      const cles = Array.from({ length: n }, (_, i) => `base:${gen}:${i}`);
+      const m = cache.getAll(cles);
+      if (cles.every(k => typeof m[k] === 'string')) {
+        try { return JSON.parse(cles.map(k => m[k]).join('')); } catch (e) { /* cache abîmé : on relit le Sheet */ }
+      }
+    }
+  }
+  const base = lireSheet();
+  if (cache) {
+    try {
+      const t = JSON.stringify(base);
+      const n = Math.ceil(t.length / MORCEAU);
+      if (n <= 500) {
+        const valeurs = { [`base:${gen}:n`]: String(n) };
+        for (let i = 0; i < n; i++) valeurs[`base:${gen}:${i}`] = t.slice(i * MORCEAU, (i + 1) * MORCEAU);
+        cache.putAll(valeurs, CACHE_S);
+      }
+    } catch (e) { console.warn('Cache non écrit : ' + e); }
+  }
+  return base;
+}
+
+// Lecture du Sheet : un seul appel par onglet (en-tête et données ensemble).
+function lireSheet() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const base = {};
+  const base = { Entetes: {} };
   for (const [nom, colonnes] of Object.entries(SCHEMA)) {
     const f = ss.getSheetByName(nom);
-    const largeur = f.getLastColumn();
-    const n = f.getLastRow() - 1;
-    if (!largeur || n <= 0) { base[nom] = []; continue; }
-    // Lecture par nom de colonne : marche avant comme après la migration.
-    const entete = f.getRange(1, 1, 1, largeur).getValues()[0].map(String);
+    const v = f.getLastRow() ? f.getDataRange().getValues() : [];
+    // Lecture par nom de colonne : marche avant comme après une migration.
+    const entete = (v[0] || []).map(String);
+    base.Entetes[nom] = entete;
     const pos = colonnes.map(c => entete.indexOf(c));
-    base[nom] = f.getRange(2, 1, n, largeur).getValues().map(l => Object.fromEntries(colonnes.map((c, i) => [c, pos[i] < 0 ? '' : String(l[pos[i]])])));
+    base[nom] = v.slice(1).map(l => Object.fromEntries(colonnes.map((c, i) => [c, pos[i] < 0 || l[pos[i]] === undefined ? '' : String(l[pos[i]])])));
   }
   base.Catalogue = lireCatalogue(ss);
   return base;
@@ -178,30 +244,58 @@ function lireCatalogue(ss) {
     .filter(([en]) => en && en !== 'EN' && en !== 'Marchandise' && !en.startsWith('#'));
 }
 
-// Réécrit les onglets modifiés (en-tête compris). Le journal ne fait qu'ajouter des lignes.
-// Un pseudo ou un nom de marchandise change : on réécrit tout, pour garder les colonnes lisibles à jour.
-function enregistrer(base, modifies, tailles, toutReecrire) {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+// Lignes du Sheet telles qu'on les écrirait (colonnes lisibles comprises).
+function lignesDe(base) {
   const pseudo = Object.fromEntries(base.Membres.map(m => [m.id, m.pseudo]));
   const nomMarch = Object.fromEntries(base.Marchandises.map(m => [m.id, m.nom]));
   const marchDuLot = Object.fromEntries(base.Lots.map(l => [l.id, l.marchandise_id]));
   const lisible = (nom, o, c) => {
     if (c.endsWith('_pseudo')) return pseudo[o[c.slice(0, -7)]] || '';
     if (c === 'marchandise_nom') return nomMarch[nom === 'Mouvements' ? marchDuLot[o.lot_id] : o.marchandise_id] || '';
-    return o[c] === undefined ? '' : o[c];
+    return o[c] === undefined || o[c] === null ? '' : o[c];
   };
+  return (nom, objets) => { const colonnes = colonnesFeuille(nom); return objets.map(o => colonnes.map(c => neutraliser(lisible(nom, o, c)))); };
+}
+// Photo des lignes au chargement, pour n'écrire ensuite que celles qui ont changé (point 47).
+function lignesFeuilles(base) {
+  const lignes = lignesDe(base);
+  return Object.fromEntries(Object.keys(SCHEMA).filter(o => o !== 'Journal').map(o => [o, lignes(o, base[o]).map(l => JSON.stringify(l))]));
+}
+
+// Écrit les onglets modifiés. Le journal ne fait qu'ajouter des lignes.
+// Avec la photo « avant » et un en-tête à jour : seules les lignes changées sont écrites.
+// Sinon (installation, migration) : l'onglet est réécrit en entier, en-tête compris.
+// Un pseudo ou un nom de marchandise change : tous les onglets sont repassés, pour garder les colonnes lisibles à jour.
+function enregistrer(base, modifies, tailles, toutReecrire, avant) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const lignesDeBase = lignesDe(base);
   const tous = toutReecrire || modifies.includes('Membres') || modifies.includes('Marchandises');
   const onglets = tous ? Object.keys(SCHEMA).filter(o => o !== 'Journal' || modifies.includes('Journal') || toutReecrire) : modifies;
   for (const nom of onglets) {
     const colonnes = colonnesFeuille(nom);
     const f = ss.getSheetByName(nom);
-    const ajout = nom === 'Journal' && !toutReecrire;
-    const depart = ajout ? tailles.Journal : 0;
-    const lignes = base[nom].slice(depart).map(o => colonnes.map(c => neutraliser(lisible(nom, o, c))));
-    if (!ajout) f.getRange(1, 1, 1, colonnes.length).setValues([colonnes]).setFontWeight('bold');
-    if (lignes.length) f.getRange(2 + depart, 1, lignes.length, colonnes.length).setValues(lignes);
+    if (nom === 'Journal' && !toutReecrire) {
+      const lignes = lignesDeBase(nom, base.Journal.slice(tailles.Journal));
+      if (lignes.length) f.getRange(2 + tailles.Journal, 1, lignes.length, colonnes.length).setValues(lignes);
+      continue;
+    }
+    const lignes = lignesDeBase(nom, base[nom]);
+    const enteteOk = avant && avant[nom] && base.Entetes && (base.Entetes[nom] || []).join('|') === colonnes.join('|');
+    if (enteteOk) {
+      const anciennes = avant[nom];
+      const changees = [];
+      lignes.forEach((l, i) => { if (JSON.stringify(l) !== anciennes[i]) changees.push(i); });
+      let blocs = [];
+      for (const i of changees) { const b = blocs[blocs.length - 1]; if (b && i === b[1] + 1) b[1] = i; else blocs.push([i, i]); }
+      if (blocs.length > 8) blocs = [[changees[0], lignes.length - 1]]; // beaucoup d'éparpillement : un seul bloc
+      for (const [a, b] of blocs) f.getRange(2 + a, 1, b - a + 1, colonnes.length).setValues(lignes.slice(a, b + 1));
+    } else {
+      f.getRange(1, 1, 1, colonnes.length).setValues([colonnes]).setFontWeight('bold');
+      if (lignes.length) f.getRange(2, 1, lignes.length, colonnes.length).setValues(lignes);
+      if (base.Entetes) base.Entetes[nom] = colonnes.slice();
+    }
     // Onglet raccourci (purge, fusion) : on vide les lignes en trop.
     const fin = f.getLastRow();
-    if (!ajout && fin > base[nom].length + 1) f.getRange(base[nom].length + 2, 1, fin - base[nom].length - 1, f.getMaxColumns()).clearContent();
+    if (fin > lignes.length + 1) f.getRange(lignes.length + 2, 1, fin - lignes.length - 1, f.getMaxColumns()).clearContent();
   }
 }

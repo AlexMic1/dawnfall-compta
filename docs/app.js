@@ -143,7 +143,9 @@ async function api(action, donnees = {}, relance = action === 'etat') {
   const t0 = performance.now();
   const mesure = { action, le: new Date().toISOString(), ok: false };
   try {
-    r = await fetch(C.SCRIPT_URL, { method: 'POST', body: JSON.stringify({ action, donnees, session: session() }) });
+    // Réponse légère (point 48) : pas de catalogue s'il n'a pas changé, journal seulement sur l'écran Journal.
+    const leger = { leger: true, catalogue_hash: (S.etat && S.etat.catalogue_hash) || '', journal: location.hash.startsWith('#/journal') };
+    r = await fetch(C.SCRIPT_URL, { method: 'POST', body: JSON.stringify({ action, donnees, session: session(), ...leger }) });
     texte = await r.text();
   } catch (e) {
     noterMesure({ ...mesure, ms: Math.round(performance.now() - t0), erreur: 'reseau' });
@@ -163,6 +165,13 @@ async function api(action, donnees = {}, relance = action === 'etat') {
   }
   return j.data;
 }
+// Garde le catalogue et le journal déjà reçus quand la réponse légère ne les renvoie pas.
+function fusionner(e) {
+  if (!e || !e.soirees || !S.etat) return e;
+  if (e.catalogue === undefined) { e.catalogue = S.etat.catalogue; e.catalogue_hash = S.etat.catalogue_hash; }
+  if (e.journal === undefined) e.journal = S.etat.journal;
+  return e;
+}
 
 // Envoie une action, montre l'état de l'envoi, puis affiche les données à jour.
 // Les écritures partent une par une, dans l'ordre (file d'envoi). La même action, avec les mêmes
@@ -176,7 +185,7 @@ async function agir(action, donnees, okTexte = 'Enregistré', { silencieux = fal
   S.file = tour.catch(() => {});
   try {
     const d = await tour;
-    S.etat = d.etat;
+    S.etat = fusionner(d.etat);
     rendre();
     if (!silencieux) toast(okTexte, 'ok', null, t);
     return d.resultat;
@@ -200,7 +209,7 @@ function occuper(b, p) {
 async function rafraichir() {
   if (!session() || S.nEnvois || document.visibilityState !== 'visible') return;
   try {
-    S.etat = (await api('etat'));
+    S.etat = fusionner(await api('etat'));
     if (document.activeElement && document.activeElement.id === 'recherche') majSaisies(); else if (!S.visite) rendre();
   } catch (e) { /* le prochain rafraîchissement réessaiera */ }
 }
@@ -587,6 +596,7 @@ function phraseJournal(j) {
 const jourLong = t => new Date(t).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
 const heure = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 function vueJournal() {
+  if (!E().journal) { if (!S.chargeJournal) { S.chargeJournal = true; rafraichir().finally(() => { S.chargeJournal = false; }); } return html`<div class="entete"><div><h1>Journal</h1><p>Chargement du journal…</p></div></div>`; }
   const lignes = E().journal.slice().reverse();
   return html`<div class="entete"><div><h1>Journal</h1><p>${rang() >= 2 ? 'Toutes les actions, les plus récentes en premier.' : 'Tes actions, les plus récentes en premier.'}</p></div></div>
     <section class="bloc">${lignes.length ? html`<div class="defile"><table class="empile journal"><thead><tr><th>Heure</th><th>Qui</th><th>Action</th><th>Détail</th></tr></thead><tbody>
@@ -875,7 +885,7 @@ async function envoyerAttente(a) {
   rendre();
   try {
     // Après un échec réseau, la réponse a pu se perdre alors que le serveur a bien enregistré : on relit l'état d'abord.
-    if (a.tentatives > 1) { S.etat = await api('etat'); }
+    if (a.tentatives > 1) { S.etat = fusionner(await api('etat')); }
     const d = { ...a.d };
     if (a.reporte) {
       const deja = E().lots.find(l => l.lot_origine_id === a.reporte && l.soiree_id === d.soiree_id);
@@ -1263,7 +1273,7 @@ document.addEventListener('submit', e => {
   if (suite) occuper(e.submitter, suite());
 });
 
-window.addEventListener('hashchange', () => { rendre(); $app.focus({ preventScroll: true }); window.scrollTo(0, 0); });
+window.addEventListener('hashchange', () => { if (location.hash.startsWith('#/journal') && S.etat) S.etat.journal = undefined; rendre(); $app.focus({ preventScroll: true }); window.scrollTo(0, 0); });
 document.addEventListener('visibilitychange', rafraichir);
 setInterval(rafraichir, C.RAFRAICHIR_MS);
 
