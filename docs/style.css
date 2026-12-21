@@ -396,3 +396,43 @@ dialog.visite::backdrop { background: rgba(0, 0, 0, .25); }
 .pastille.verrou { cursor: default; }
 .pastille.verrou:hover { border-color: var(--orange); }
 .meta { color: var(--texte-2); font-size: 13px; }
+
+/* ---------- 1.3 ---------- */
+
+/* Point 51 : écran de chargement au lancement */
+.chargement { min-height: 60vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; transition: opacity var(--m150) var(--ease-in); }
+.chargement.fin { opacity: 0; }
+.chargement img { width: 200px; height: auto; }
+.chargement .titre { font: 700 22px var(--titre); letter-spacing: .08em; color: var(--texte-2); }
+.chargement .barre { width: 140px; height: 2px; background: var(--bord); overflow: hidden; position: relative; }
+.chargement .barre::after { content: ''; position: absolute; inset: 0; width: 40%; background: var(--orange); animation: glisse 1.2s ease-in-out infinite; }
+@keyframes glisse { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@media (prefers-reduced-motion: reduce) { .chargement .barre::after { animation: none; width: 100%; opacity: .6; } }
+.aide-reseau { text-align: left; margin: 8px 0 20px; color: var(--texte-2); font-size: 14px; }
+.aide-reseau ol { margin: 6px 0 0 20px; display: grid; gap: 4px; }
+
+/* Point 56 : roue dans le bouton occupé */
+button.occupe { position: relative; color: transparent !important; pointer-events: none; }
+button.occupe > * { visibility: hidden; }
+button.occupe::after {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -9px 0 0 -9px;
+  border: 2px solid var(--texte); border-top-color: transparent; border-radius: 50%; animation: tourne 800ms linear infinite;
+}
+@media (prefers-reduced-motion: reduce) { button.occupe::after { animation: none; border-top-color: var(--texte); opacity: .6; } }
+
+/* Point 55 : encadrés pliables */
+.bloc.pliable > h2 { cursor: pointer; justify-content: flex-start; }
+.bloc.pliable > h2 > :last-child:not(:first-child):not(.pli) { margin-left: auto; }
+.pli { display: inline-grid; place-items: center; width: 28px; height: 28px; min-height: 28px; padding: 0; margin: -4px 2px -4px -6px; background: none; border: 0; color: var(--texte-2); flex: none; }
+.pli:hover { color: var(--texte); background: none; }
+.pli svg { transition: transform var(--m150) var(--ease-out); }
+.bloc.plie > h2 .pli svg { transform: rotate(-90deg); }
+.bloc.plie > :not(h2) { display: none; }
+.bloc.plie > h2 { margin-bottom: -16px; border-bottom: 0; border-radius: var(--r); }
+.bloc.plie { max-height: none !important; }
+
+/* Règle par acheteur : détail par acheteur dans un lot */
+.par-acheteur { margin: 6px 0 10px; }
+.par-acheteur summary { cursor: pointer; color: var(--texte-2); font-size: 14px; }
+.par-acheteur table { margin-top: 6px; }
+#reportes .actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }

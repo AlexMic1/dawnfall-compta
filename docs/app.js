@@ -130,7 +130,15 @@ function noterMesure(m) {
   try { const l = lireMesures(); l.push(m); localStorage.setItem('mesures', JSON.stringify(l.slice(-MESURES_MAX))); } catch (e) { /* stockage plein : on ne mesure pas */ }
 }
 
-async function api(action, donnees = {}) {
+// Point 52 : le réseau peut marcher alors que l'appareil ne joint pas le serveur Google (VPN, bloqueur, relais privé…).
+const ERREUR_RESEAU = 'Ton appareil n’arrive pas à joindre le serveur de l’app. Vérifie ta connexion, puis réessaie.';
+const aideReseau = () => html`<div class="aide-reseau"><p>Pistes, dans l’ordre :</p><ol>
+  <li>Change de réseau : Wi-Fi ou 4G/5G.</li>
+  <li>Coupe un VPN, un bloqueur de pubs ou un DNS filtrant.</li>
+  <li>Sur iPhone : coupe le Relais privé iCloud et « Limiter le suivi de l’adresse IP » (Réglages, Wi-Fi), les bloqueurs de Safari et le mode Isolement.</li>
+  <li>Si tu as ouvert le lien depuis Discord, ouvre-le dans Safari ou Chrome.</li></ol></div>`;
+
+async function api(action, donnees = {}, relance = action === 'etat') {
   let r, texte;
   const t0 = performance.now();
   const mesure = { action, le: new Date().toISOString(), ok: false };
@@ -139,7 +147,8 @@ async function api(action, donnees = {}) {
     texte = await r.text();
   } catch (e) {
     noterMesure({ ...mesure, ms: Math.round(performance.now() - t0), erreur: 'reseau' });
-    const err = new Error('Pas de réseau. Vérifie ta connexion, puis réessaie.'); err.reseau = true; throw err;
+    if (relance) { await new Promise(ok => setTimeout(ok, 1500)); return api(action, donnees, false); }
+    const err = new Error(ERREUR_RESEAU); err.reseau = true; throw err;
   }
   mesure.ms = Math.round(performance.now() - t0);
   mesure.ko = Math.round(texte.length / 1024);
@@ -179,6 +188,15 @@ async function agir(action, donnees, okTexte = 'Enregistré', { silencieux = fal
   }
 }
 
+// Point 56 : si l'action dure plus de 300 ms, le bouton cliqué montre une roue et ne réagit plus.
+function occuper(b, p) {
+  if (!b || !p || typeof p.then !== 'function') return p;
+  const t = setTimeout(() => { b.classList.add('occupe'); b.disabled = true; b.setAttribute('aria-busy', 'true'); }, 300);
+  const fin = () => { clearTimeout(t); b.classList.remove('occupe'); b.disabled = false; b.removeAttribute('aria-busy'); };
+  p.then(fin, fin);
+  return p;
+}
+
 async function rafraichir() {
   if (!session() || S.nEnvois || document.visibilityState !== 'visible') return;
   try {
@@ -208,16 +226,16 @@ async function retourDiscord() {
     localStorage.setItem('session', d.session);
     S.etat = d.etat;
     rendre();
-  } catch (e) { rendreConnexion(e.message); }
+  } catch (e) { rendreConnexion(e.message, false, e.reseau); }
   return true;
 }
 
-function rendreConnexion(erreur, enCours) {
+function rendreConnexion(erreur, enCours, reseau) {
   document.getElementById('nav').hidden = true;
   $app.innerHTML = html`<section class="accueil">
     <h1>Compta des soirées</h1>
     <p>Qui a avancé quoi, qui a vendu, et qui doit virer combien à qui. Connecte-toi avec ton compte Discord : les membres du serveur DAWNFALL entrent directement.</p>
-    ${erreur ? html`<p class="moins" role="alert">${erreur}</p>` : ''}
+    ${erreur ? html`<div role="alert"><p class="moins">${erreur}</p>${reseau ? aideReseau() : ''}</div>` : ''}
     <button class="discord" data-act="connexion" ${enCours ? 'disabled' : ''}>${enCours ? 'Connexion en cours…' : 'Se connecter avec Discord'}</button>
   </section>`.s;
 }
@@ -249,9 +267,36 @@ function rendre() {
   a11yPage(vueSoirees());
 }
 
+// Point 55 : les encadrés de la soirée se replient d'un clic sur leur bande de titre. État gardé par encadré.
+const PLIABLES = ['participants', 'lots', 'reportes', 'virements', 'saisies'];
+const lirePlies = () => { try { return new Set(JSON.parse(localStorage.getItem('plies') || '[]')); } catch (e) { return new Set(); } };
+function pliables() {
+  const plies = lirePlies();
+  for (const id of PLIABLES) {
+    const sec = $app.querySelector(`.bloc#${id}`); const h2 = sec && sec.querySelector(':scope > h2');
+    if (!h2) continue;
+    const plie = plies.has(id);
+    sec.classList.add('pliable'); sec.classList.toggle('plie', plie);
+    const nom = (h2.firstElementChild && h2.firstElementChild.tagName === 'SPAN' ? h2.firstElementChild : h2).childNodes[0].textContent.trim();
+    h2.insertAdjacentHTML('afterbegin', html`<button class="pli" data-act="plier" data-bloc="${id}" aria-expanded="${String(!plie)}" aria-controls="${id}" aria-label="${plie ? 'Déplier' : 'Replier'} ${nom}"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>`.s);
+  }
+}
+function plier(id) {
+  const plies = lirePlies();
+  plies.has(id) ? plies.delete(id) : plies.add(id);
+  localStorage.setItem('plies', JSON.stringify([...plies]));
+  const sec = $app.querySelector(`.bloc#${id}`); const b = sec && sec.querySelector('.pli');
+  if (!b) return;
+  const plie = plies.has(id);
+  sec.classList.toggle('plie', plie);
+  b.setAttribute('aria-expanded', String(!plie));
+  b.setAttribute('aria-label', b.getAttribute('aria-label').replace(/^\S+/, plie ? 'Déplier' : 'Replier'));
+}
+
 function a11yPage(contenu) {
   const y = window.scrollY;
   $app.innerHTML = contenu.s;
+  pliables();
   window.scrollTo(0, y);
   // Repère les lignes apparues depuis le dernier affichage pour les animer.
   const premier = !S.vus.size;
@@ -329,7 +374,7 @@ function vueSoiree(idDemande) {
       ${lotsDe(s.id).some(l => concernes(l.id).some(c => c.membre_id === moi().id)) ? html`<span class="meta">Ma part : ${aUEC(maPart(s), true)}</span>` : ''}</div>
     <div class="grille">
       <div>
-        <section class="bloc"><h2>Participants <small>${presents(s.id).length}</small></h2>
+        <section class="bloc" id="participants"><h2>Participants <small>${presents(s.id).length}</small></h2>
           <div class="puces">${presents(s.id).map(p => html`<span class="puce">${pseudo(p.membre_id)}${modifiable && s.etat === 'ouverte' ? html`<button data-act="retirer" data-membre="${p.membre_id}" aria-label="Retirer ${pseudo(p.membre_id)}">×</button>` : ''}</span>`)}
           ${s.etat === 'ouverte' && gestion ? html`<button class="discret" data-act="ajouterParticipant">+ Ajouter un membre</button>` : ''}</div>
         </section>
@@ -337,7 +382,7 @@ function vueSoiree(idDemande) {
         ${vueReportes(s, gestion)}
       </div>
       <div>
-        <section class="bloc" id="virements"><h2><span>Qui vire combien à qui${bulle('Qui vire combien à qui', AIDE.virements)}</span> ${dec.virements.length ? html`<button class="discret" data-act="recap" aria-label="Copier le récap pour Discord">Copier<span class="long"> le récap</span></button>` : ''}</h2>${vueDecompte(s)}</section>
+        <section class="bloc" id="virements"><h2><span>Qui vire combien à qui <small>${dec.virements.length}</small>${bulle('Qui vire combien à qui', AIDE.virements)}</span> ${dec.virements.length ? html`<button class="discret" data-act="recap" aria-label="Copier le récap pour Discord">Copier<span class="long"> le récap</span></button>` : ''}</h2>${vueDecompte(s)}</section>
         <section class="bloc" id="saisies"><h2><span>Saisies <small>${mouvementsDe(s.id).filter(m => m.etat === 'actif').length}</small>${bulle('Saisies', AIDE.saisies)}</span></h2>
           ${vueSaisies(s)}
         </section>
@@ -1147,15 +1192,21 @@ const actions = {
   valider: b => agir('validerAcces', { membre_id: b.dataset.membre, accepter: true }, 'Accès validé'),
   refuser: b => confirmer({ titre: 'Refuser cette demande ?', texte: 'La personne ne pourra rien voir. Elle entrera quand même si elle rejoint le serveur Discord DAWNFALL.', bouton: 'Refuser l’accès', danger: true }, () => agir('validerAcces', { membre_id: b.dataset.membre, accepter: false }, 'Demande refusée')),
   retirerAcces: b => confirmer({ titre: `Retirer l’accès de ${pseudo(b.dataset.membre)} ?`, texte: 'Il ne pourra plus se connecter. Ses saisies et son solde restent.', bouton: 'Retirer l’accès', danger: true }, () => agir('retirerAcces', { membre_id: b.dataset.membre }, 'Accès retiré')),
+  plier: b => plier(b.dataset.bloc),
   retablir: b => agir('retirerAcces', { membre_id: b.dataset.membre, retablir: true }, 'Accès rétabli'),
 };
 
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]');
-  if (!b) return;
+  if (!b) {
+    // Clic sur la bande de titre d'un encadré pliable (hors boutons et liens).
+    const h2 = e.target.closest('.bloc.pliable > h2');
+    if (h2 && !e.target.closest('button, a, input, summary')) plier(h2.parentElement.id);
+    return;
+  }
   e.preventDefault();
   const f = actions[b.dataset.act];
-  if (f) Promise.resolve(f(b)).catch(() => { /* déjà signalé par une notification */ });
+  if (f) { const r = f(b); occuper(b, r); Promise.resolve(r).catch(() => { /* déjà signalé par une notification */ }); }
 });
 
 document.addEventListener('change', e => {
@@ -1180,7 +1231,8 @@ document.addEventListener('submit', e => {
   e.preventDefault();
   const valeur = e.submitter && e.submitter.value;
   const suite = {
-    confirmer: () => { const a = S.dialogue; S.dialogue = null; fermer(); a && Promise.resolve(a()).catch(() => {}); },
+    // La fenêtre reste ouverte, roue sur le bouton, jusqu'à la fin de l'action.
+    confirmer: () => { const a = S.dialogue; S.dialogue = null; if (!a) return; return Promise.resolve(a()).catch(() => {}).finally(() => { if ($fen.open && $fen.contains(form)) fermer(); }); },
     saisie: () => envoyerSaisie(form),
     ouvrir: () => agir('ouvrirSoiree', { nom: form.nom.value }, 'Soirée ouverte').then(r => { fermer(); location.hash = '#/soiree/' + r.soiree_id; }).catch(() => {}),
     pseudo: () => agir('changerPseudo', { pseudo: form.pseudo.value }, 'Pseudo enregistré').catch(() => {}),
@@ -1194,21 +1246,21 @@ document.addEventListener('submit', e => {
       if (!q) { form.querySelector('#e-texte').textContent = 'Indique une quantité supérieure à zéro.'; return; }
       return agir('ramenerStock', { lot_id: form.dataset.lot, membre_id: form.dataset.membre, soiree_id: S.soireeId, quantite: q }, 'Stock ramené dans la soirée').then(fermer).catch(err => { form.querySelector('#e-texte').textContent = err.message; });
     },
-    retrait: () => { fermer(); agir('retirerParticipant', { soiree_id: S.soireeId, membre_id: e.submitter.dataset.membre, redistribuer: valeur === 'redistribue' }, 'Participant retiré').catch(() => {}); },
+    retrait: () => { fermer(); return agir('retirerParticipant', { soiree_id: S.soireeId, membre_id: e.submitter.dataset.membre, redistribuer: valeur === 'redistribue' }, 'Participant retiré').catch(() => {}); },
     regle: () => {
       const parts = {};
       form.querySelectorAll('input[type=number]').forEach(i => { parts[i.name] = Number(i.value) || 0; });
-      agir('regleLot', { lot_id: form.dataset.lot, regle_pertes: form.regle_pertes ? form.regle_pertes.value : undefined, parts }, 'Règle enregistrée').then(fermer).catch(() => {});
+      return agir('regleLot', { lot_id: form.dataset.lot, regle_pertes: form.regle_pertes ? form.regle_pertes.value : undefined, parts }, 'Règle enregistrée').then(fermer).catch(() => {});
     },
     cloture: () => {
       const stock = {};
       for (const id of form.dataset.lots.split(',').filter(Boolean)) {
         stock[id] = { choix: form['choix-' + id].value, ...(form['garde-' + id] ? { garde_par: form['garde-' + id].value, benefice: form['benef-' + id].value } : {}) };
       }
-      agir('cloturer', { soiree_id: S.soireeId, stock }, 'Soirée clôturée').then(fermer).catch(err => { form.querySelector('#e-cloture').textContent = err.message; });
+      return agir('cloturer', { soiree_id: S.soireeId, stock }, 'Soirée clôturée').then(fermer).catch(err => { form.querySelector('#e-cloture').textContent = err.message; });
     },
   }[nom];
-  suite && suite();
+  if (suite) occuper(e.submitter, suite());
 });
 
 window.addEventListener('hashchange', () => { rendre(); $app.focus({ preventScroll: true }); window.scrollTo(0, 0); });
@@ -1220,7 +1272,11 @@ setInterval(rafraichir, C.RAFRAICHIR_MS);
 (async function demarrer() {
   if (await retourDiscord()) return;
   if (!session()) return rendreConnexion();
-  $app.innerHTML = html`<div class="squelette" style="width:40%;height:30px"></div><div class="squelette"></div><div class="squelette" style="width:70%"></div>`.s;
-  try { S.etat = await api('etat'); } catch (e) { if (session()) { $app.innerHTML = html`<p class="moins" role="alert">${e.message}</p><button data-act="recharger">Réessayer</button>`.s; return; } }
+  $app.innerHTML = html`<div class="chargement" role="status"><img src="img/logo-dawnfall.png" alt="" width="200" height="140"><p class="titre">Compta</p><span class="barre" aria-hidden="true"></span><span class="sr">Chargement…</span></div>`.s;
+  try { S.etat = await api('etat'); } catch (e) {
+    if (session()) { $app.innerHTML = html`<section class="accueil" role="alert"><p class="moins">${e.message}</p>${e.reseau ? aideReseau() : ''}<button class="principal" data-act="recharger">Réessayer</button></section>`.s; return; }
+  }
+  const ecran = $app.querySelector('.chargement');
+  if (ecran) { ecran.classList.add('fin'); await new Promise(ok => setTimeout(ok, 150)); }
   rendre();
 }());
