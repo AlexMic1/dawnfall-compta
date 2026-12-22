@@ -16,6 +16,9 @@ Rangé le 21/12 : les points 1 à 48 et 50 à 56 sont livrés (1.1, 1.2, 1.3 : s
       - **Supabase** : gratuit (500 Mo), mais projet mis en pause après 1 semaine sans activité. Pro = 25 $/mois sans pause.
     - **Condition si on choisit Supabase gratuit** : un déclencheur Apps Script (compte dawnfallcorp) fait une vraie lecture sur la base **chaque jour** à heure fixe. Pas tous les 20 jours ni au hasard : la pause tombe après 7 jours. Supabase précise que ce n'est pas garanti : prévoir de réveiller le projet à la main si besoin.
 
+57. **Bénéficiaires figés à chaque vente** (signalé par Alex le 22/12). Cas : 100 SCU achetés, vendus avec 3 bénéficiaires. Rachat de 100, un 4e joueur rejoint le lot. Toutes les ventes du lot passent alors à 4, y compris la première. Cause : quand toutes les cases de « Ce bénéfice va à » sont cochées, la page envoie une liste vide, et le calcul prend alors les concernés *actuels* du lot. Les parts sont aussi lues sur le lot au moment du calcul. Une perte partagée a le même défaut.
+    Proposition (à valider) : pas de sous-lot créé par la vente. Chaque vente et chaque perte partagée enregistre toujours sa liste de bénéficiaires avec leurs parts, telle qu'elle est à la saisie. Les pastilles du lot ne servent plus qu'à pré-cocher les ventes suivantes. Chaque vente affiche ses bénéficiaires dans le détail du lot. Ventes déjà saisies avec une liste vide : on les fige avec la liste du moment de la mise à jour (aucun chiffre ne bouge ce jour-là).
+
 ## Fait
 
 ### Détail des points 46 à 48 et 51 à 56 (livrés dans la 1.3, 21/12)
