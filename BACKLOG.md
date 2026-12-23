@@ -33,6 +33,8 @@ Rangé le 21/12 : les points 1 à 48 et 50 à 56 sont livrés (1.1, 1.2, 1.3 : s
 
 63. **« Net en poche » à côté du solde** (validé par Alex le 23/12). Un solde négatif se lit comme une perte, alors qu'il veut dire « je dois de l'argent aux autres ». Afficher pour chaque membre, à côté de son solde de soirée : Net en poche = ventes encaissées − achats payés − virements à verser (réglés et restants) + virements à recevoir (réglés et restants). Une ligne explique l'écart avec la part de bénéfice : c'est le coût du stock pas encore vendu.
 
+64. **Rappel « en soute » dans l'achat** (idée d'Alex, 23/12). Sous le champ Quantité de la fenêtre Achat, toujours visible : « Déclare seulement ce qui est chargé en soute. » Texte proposé par Claude, à valider. Pas de fenêtre de confirmation ni de case à cocher.
+
 ## Fait
 
 ### Détail des points 46 à 48 et 51 à 56 (livrés dans la 1.3, 21/12)
