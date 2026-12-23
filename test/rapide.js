@@ -142,7 +142,12 @@ async function etape(nom, f) {
     await page.fill('#f-marc', marchandise);
     await page.fill('#f-qte', String(qte));
     await page.fill('#f-prix', String(prix));
+    await valider(page);
+  }
+  // Enregistre la fenêtre de saisie. Alerte de prix inhabituel (1.4) : une confirmation, on appuie encore.
+  async function valider(page) {
     await page.click('form[data-form="saisie"] button.principal');
+    if (await page.$('form[data-form="saisie"]') && /Prix inhabituel/.test(await page.textContent('#e-saisie').catch(() => ''))) await page.click('form[data-form="saisie"] button.principal');
   }
 
   const pc = await ouvrir({ viewport: { width: 1280, height: 900 } });
@@ -187,7 +192,7 @@ async function etape(nom, f) {
     await pc.click('.touche[data-type="vente"]');
     await pc.fill('#f-qte', '99999');
     await pc.fill('#f-prix', '5000');
-    await pc.click('form[data-form="saisie"] button.principal');
+    await valider(pc);
     await pc.waitForSelector('#saisies li.attente.echec');
     await pc.click('#toasts button:text("Modifier")');
     await pc.waitForSelector('dialog[open] form[data-form="saisie"]');
@@ -215,11 +220,11 @@ async function etape(nom, f) {
     assert.ok(lignes.some(l => l.includes('Saisie')), lignes.join(' | '));
   });
 
-  await etape('Accessibilité : pastilles d\'acheteur bien annoncées, pas d\'erreur JS', async () => {
+  await etape('1.4 Lots : plus de pastilles ni de règle sur le lot, pas d\'erreur JS', async () => {
     await pc.goto(ORIGINE + '#/soiree/' + sid);
-    await pc.waitForSelector('.pastille.verrou');
-    const v = await pc.$$eval('.pastille.verrou', b => [...new Set(b.map(x => x.getAttribute('aria-disabled')))]);
-    assert.deepEqual(v, ['true']);
+    await pc.waitForSelector('#lots .lot');
+    assert.equal(await pc.$('#lots .pastille'), null, 'le partage se règle dans la vente');
+    assert.equal(await pc.$('#lots [data-act="regle"]'), null);
     assert.deepEqual(pc.erreurs, []);
     if (SORTIE) await pc.screenshot({ path: `${SORTIE}/pc-soiree.png`, fullPage: true });
   });
@@ -231,6 +236,7 @@ async function etape(nom, f) {
     await pc.goto(ORIGINE + '#/soiree/' + sid);
     await pc.waitForSelector('.touches');
     await pc.click('.touche[data-type="vente"]');
+    await pc.click('#z-plus summary'); // 1.4 : fenêtre courte, le détail s'ouvre avec « Modifier »
     await pc.waitForSelector('#f-stock');
     assert.equal(await pc.inputValue('#f-stock'), ids.A, 'le vendeur (Alex) a du stock : pré-rempli avec lui');
     assert.equal(await pc.$$eval('#f-stock option:not([disabled])', l => l.length), 3, 'Alex, Kestrel, Commun');
@@ -240,11 +246,11 @@ async function etape(nom, f) {
     await pc.uncheck(`input[name="beneficiaire"][value="${ids.C}"]`);
     await pc.fill('#f-qte', '2'); await pc.fill('#f-prix', '5000');
     if (SORTIE) await pc.screenshot({ path: `${SORTIE}/pc-fenetre-vente-13.png` });
-    await pc.click('form[data-form="saisie"] button.principal');
+    await valider(pc);
     await pc.waitForFunction(() => !document.querySelector('#saisies li.attente'), null, { timeout: 5000 });
     const m = dernier();
     assert.equal(m.type, 'vente'); assert.equal(m.stock_de, ids.B);
-    assert.deepEqual(m.beneficiaires.split(',').sort(), [ids.A, ids.B].sort());
+    assert.deepEqual(m.beneficiaires.split(',').sort(), [ids.A + ':1', ids.B + ':1'].sort()); // 1.4 : liste figée, avec les parts
     assert.match(await pc.textContent('#saisies li >> nth=0'), /stock de Kestrel/);
   });
 
@@ -343,12 +349,13 @@ async function etape(nom, f) {
         await p.waitForSelector('main h1');
         for (const d of await mesurerAlignements(p)) defauts.push(`${nomEcran} ${route.split('/')[1]} : ${d}`);
       }
-      // Fenêtres : saisie, règle de partage, clôture.
+      // Fenêtres : saisie, vente (1.4 : la règle de partage est dans la vente), clôture.
       await p.goto(ORIGINE + '#/soiree/' + sid);
       await p.waitForSelector('.touches');
-      for (const [ouvrirF, fichier] of [['.touches button >> nth=0', 'saisie'], ['[data-act="regle"] >> nth=0', 'regle'], ['[data-act="cloturer"]', 'cloture']]) {
+      for (const [ouvrirF, fichier] of [['.touches button >> nth=0', 'saisie'], ['.touche[data-type="vente"]', 'vente'], ['[data-act="cloturer"]', 'cloture']]) {
         await p.click(ouvrirF);
         await p.waitForSelector('dialog[open]');
+        if (fichier === 'vente') await p.click('#z-plus summary'); // on mesure aussi le détail : partage et parts
         await p.waitForTimeout(250);
         const trop = await p.evaluate(() => { const d = document.querySelector('dialog[open]'); const w = d.getBoundingClientRect().right; return [...d.querySelectorAll('*')].filter(e => e.getBoundingClientRect().right > w + 1).map(e => e.tagName + '.' + e.className).slice(0, 3); });
         if (trop.length) defauts.push(`${nomEcran} fenêtre ${fichier} : déborde ${trop.join(', ')}`);

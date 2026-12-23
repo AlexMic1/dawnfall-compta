@@ -87,7 +87,14 @@ function oracleAcheteur(base, sid) {
     const cs = base.Concernes.filter(c => c.lot_id === lot.id);
     const poids = id => { const c = cs.find(x => x.membre_id === id); return c && Number(c.parts) > 0 ? Number(c.parts) : 1; };
     const concernes = cs.filter(c => c.actif === 'oui' && Number(c.parts) > 0).map(c => c.membre_id);
-    const repartir = (x, ids) => { const t = ids.reduce((a, id) => a + poids(id), 0); ids.forEach(id => crediter(id, x * poids(id) / t)); };
+    // 1.4 : chaque vente (ou perte partagée) a sa liste figée "id:parts" ; sans liste, les concernés du lot. Les propriétaires en plus.
+    const repartir = (x, m, qui) => {
+      const lus = String(m.beneficiaires || '').split(',').filter(Boolean).map(t => { const [id, p] = t.split(':'); return [id, p === undefined ? poids(id) : Number(p)]; });
+      const liste = new Map(lus.length ? lus : concernes.map(id => [id, poids(id)]));
+      for (const id of qui) if (!liste.has(id)) liste.set(id, poids(id));
+      const t = [...liste.values()].reduce((a, b) => a + b, 0);
+      for (const [id, p] of liste) if (p > 0) crediter(id, x * p / t);
+    };
     const unites = {}, argent = {};
     for (const m of base.Mouvements.filter(m => m.lot_id === lot.id && m.etat !== 'annule')) {
       const q = Number(m.quantite);
@@ -107,10 +114,9 @@ function oracleAcheteur(base, sid) {
       }
       if (m.type === 'vente') {
         crediter(m.membre_id, -Number(m.montant_total));
-        const choisis = String(m.beneficiaires || '').split(',').filter(Boolean);
-        repartir(Number(m.montant_total) - cout, [...new Set([...(choisis.length ? choisis : concernes), ...qui])]);
+        repartir(Number(m.montant_total) - cout, m, qui);
       }
-      if (m.type === 'perte' && m.partage === 'oui') repartir(-cout, [...new Set([...concernes, ...qui])]);
+      if (m.type === 'perte' && m.partage === 'oui') repartir(-cout, m, qui);
     }
   }
   return du;

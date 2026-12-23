@@ -85,6 +85,57 @@ function acheteurs(lotId) {
 // Stock restant de chacun dans un lot (règle par acheteur), lu dans le décompte de sa soirée.
 const stockParMembre = l => ((soiree(l.soiree_id) || {}).decompte.lots[l.id] || {}).stock_par_membre || {};
 const nomType = m => m.type === 'report' ? 'Report' : m.type === 'transfert' ? 'Sortie de stock' : TYPES[m.type].nom;
+// Nom d'un lot : la marchandise, et « butin » quand le lot ne contient que du butin (1.4).
+const libelleLot = l => marchandise(l.marchandise_id).nom + (l.butin === 'oui' ? ' (butin)' : '');
+// Partage figé d'une vente ou d'une perte partagée (1.4) : "id:parts,id:parts". Sans ":", ancienne saisie.
+const lireBenef = t => String(t || '').split(',').map(x => x.trim()).filter(Boolean).map(x => { const [id, p] = x.split(':'); return { id, parts: p === undefined ? null : Number(p) }; });
+const partsLot = (lotId, id) => { const c = concernes(lotId).find(x => x.membre_id === id); return c && Number(c.parts) > 0 ? Number(c.parts) : 1; };
+// Partage proposé pour une nouvelle vente : celui de la dernière vente du lot, plus les arrivés depuis (« nouveau »).
+// Première vente : les participants présents, une part chacun. Un participant retiré n'est plus proposé.
+function partageParDefaut(lot, s) {
+  const avant = E().mouvements.filter(m => m.lot_id === lot.id && m.etat === 'actif' && (m.type === 'vente' || m.partage === 'oui') && m.beneficiaires).slice().sort((a, b) => String(a.saisi_le).localeCompare(String(b.saisi_le))).pop();
+  const pres = presents(s.id);
+  if (!avant) return pres.map(p => ({ id: p.membre_id, parts: 1, coche: true }));
+  const liste = lireBenef(avant.beneficiaires).filter(b => pres.some(p => p.membre_id === b.id)).map(b => ({ id: b.id, parts: b.parts === null ? partsLot(lot.id, b.id) : b.parts, coche: true }));
+  for (const p of pres) {
+    if (liste.some(b => b.id === p.membre_id)) continue;
+    const nouveau = String(p.ajoute_le) > String(avant.saisi_le);
+    liste.push({ id: p.membre_id, parts: 1, coche: nouveau, nouveau });
+  }
+  return liste;
+}
+// Médiane du prix unitaire des 5 dernières saisies actives de même marchandise et même type, toutes soirées (alerte 1.4).
+function prixReference(marchandiseId, type, sauf) {
+  const prix = E().mouvements.filter(m => m.etat === 'actif' && m.type === type && m.id !== sauf && Number(m.quantite) > 0 && Number(m.montant_total) > 0 && (E().lots.find(l => l.id === m.lot_id) || {}).marchandise_id === marchandiseId)
+    .sort((a, b) => String(a.saisi_le).localeCompare(String(b.saisi_le))).slice(-5).map(m => Number(m.montant_total) / Number(m.quantite)).sort((a, b) => a - b);
+  if (!prix.length) return null;
+  const k = Math.floor(prix.length / 2);
+  return prix.length % 2 ? prix[k] : (prix[k - 1] + prix[k]) / 2;
+}
+// Prix suggéré (1.4) : dernier prix unitaire de la soirée pour cette marchandise et ce type, celui du même lieu d'abord.
+function prixSuggere(s, marchandiseId, type, lieu) {
+  const mv = E().mouvements.filter(m => m.soiree_id === s.id && m.etat === 'actif' && m.type === type && Number(m.quantite) > 0 && Number(m.montant_total) > 0 && (E().lots.find(l => l.id === m.lot_id) || {}).marchandise_id === marchandiseId)
+    .sort((a, b) => String(a.saisi_le).localeCompare(String(b.saisi_le)));
+  const m = (lieu && mv.filter(x => normaliser(x.lieu || '') === normaliser(lieu)).pop()) || mv.pop();
+  return m ? Math.round(Number(m.montant_total) / Number(m.quantite)) : null;
+}
+// D'où vient le solde de chacun sur une soirée (1.4) : ce qu'il a payé, encaissé, ce qui lui revient.
+function origineSoldes(s) {
+  const dec = s.decompte;
+  const ids = new Set(Object.keys(dec.soldes));
+  const l = {};
+  const ligne = id => (l[id] = l[id] || { paye: 0, encaisse: 0, rembourse: 0, part: 0 });
+  for (const m of mouvementsDe(s.id).filter(x => x.etat === 'actif')) {
+    if (m.type === 'achat') ligne(m.membre_id).paye += Number(m.montant_total);
+    if (m.type === 'vente') ligne(m.membre_id).encaisse += Number(m.montant_total);
+  }
+  for (const c of Object.values(dec.lots || {})) {
+    for (const [id, d] of Object.entries(c.detail || {})) ligne(id).rembourse += d.rembourse || 0;
+    for (const [id, v] of Object.entries(c.benefice || {})) ligne(id).part += v;
+  }
+  Object.keys(l).forEach(id => ids.add(id));
+  return [...ids].map(id => ({ id, ...ligne(id), solde: dec.soldes[id] || 0, net: ligne(id).encaisse - ligne(id).paye + (dec.soldes[id] || 0) }));
+}
 // Ma part du bénéfice d'une soirée : calculée par le serveur (1.3), sinon le résultat de chaque lot au prorata de mes parts.
 function maPart(s) {
   if (s.decompte.benefice) return s.decompte.benefice[moi().id] || 0;
@@ -210,7 +261,10 @@ async function rafraichir() {
   if (!session() || S.nEnvois || document.visibilityState !== 'visible') return;
   try {
     S.etat = fusionner(await api('etat'));
-    if (document.activeElement && document.activeElement.id === 'recherche') majSaisies(); else if (!S.visite) rendre();
+    const note = document.getElementById('f-note');
+    if (document.activeElement && document.activeElement.id === 'recherche') majSaisies();
+    else if (note && note.value) return; // une note en cours d'écriture : on ne redessine pas
+    else if (!S.visite) rendre();
   } catch (e) { /* le prochain rafraîchissement réessaiera */ }
 }
 
@@ -277,7 +331,7 @@ function rendre() {
 }
 
 // Point 55 : les encadrés de la soirée se replient d'un clic sur leur bande de titre. État gardé par encadré.
-const PLIABLES = ['participants', 'lots', 'reportes', 'virements', 'saisies'];
+const PLIABLES = ['participants', 'lots', 'reportes', 'virements', 'saisies', 'notes'];
 const lirePlies = () => { try { return new Set(JSON.parse(localStorage.getItem('plies') || '[]')); } catch (e) { return new Set(); } };
 function pliables() {
   const plies = lirePlies();
@@ -342,6 +396,7 @@ const AIDE = {
   touches: 'Une touche par saisie. Achat : tu as payé des marchandises. Vente : tu as encaissé l’argent d’une vente. Perte : marchandise détruite, volée ou perdue. Butin : marchandise récupérée gratuitement.',
   benefice: 'Bénéfice de toute la soirée, pas le tien : ventes, moins le prix d’achat des unités vendues, moins les pertes. Le stock pas encore vendu ne compte pas. « Ma part » est ce qui te revient de ce bénéfice, selon tes parts dans chaque lot.',
   lots: 'Un lot = une marchandise dans cette soirée. Tous les achats d’Atlasium de la soirée vont dans le même lot. Les acheteurs sont remboursés en premier, au prorata de ce qu’ils ont payé, puis le bénéfice du lot se partage.',
+  net: 'Ce que tu gardes une fois tous les virements de la soirée faits : ventes encaissées, moins achats payés, plus ton solde. L’écart avec ta part est le coût de ton stock pas encore vendu. Un solde négatif veut dire que tu dois de l’argent aux autres, pas que tu perds.',
   pastilles: 'Les pastilles orange touchent une part du bénéfice de ce lot. Barrée : pas de part. Un acheteur reste toujours coché. « Règle de partage » change le nombre de parts de chacun.',
   virements: 'Le plus petit nombre de virements pour que chacun récupère son dû. Fais le virement dans le jeu, puis clique « Réglé ».',
   reporte: 'Stock invendu d’une soirée précédente, gardé en soute. « Ramener dans cette soirée » en fait un lot ici, pour pouvoir le vendre. Ses acheteurs sont remboursés en premier.',
@@ -350,8 +405,7 @@ const AIDE = {
 // Soirées ouvertes depuis la 1.3 : chacun garde son stock.
 const AIDE_ACHETEUR = {
   benefice: 'Bénéfice de toute la soirée, pas le tien : ventes, moins le prix d’achat des unités vendues, moins les pertes partagées. Le stock pas encore vendu ne compte pas : il reste à son acheteur. « Ma part » est ce qui te revient.',
-  lots: 'Un lot = une marchandise dans cette soirée. Chaque acheteur y garde son stock et son prix. À chaque vente, on dit de quel stock elle vient : le coût de ces unités rembourse leur acheteur, et le reste est le bénéfice. Un stock pas vendu n’est remboursé à personne : il reste à son acheteur.',
-  pastilles: 'Les pastilles orange touchent par défaut une part du bénéfice des ventes de ce lot. Barrée : pas de part. Un acheteur reste toujours coché. À chaque vente, on peut changer qui en profite.',
+  lots: 'Un lot = une marchandise dans cette soirée, et un lot à part pour le butin. Chaque acheteur y garde son stock et son prix. À chaque vente, on dit de quel stock elle vient : le coût de ces unités rembourse leur acheteur, et le reste est le bénéfice. Chaque vente garde son propre partage : qui touche, et combien de parts. Pour le changer, corrige la vente.',
   reporte: 'Stock invendu d’une soirée précédente. Il reste à son acheteur. « Ramener » le fait entrer dans cette soirée, en entier ou en partie, au prix d’achat d’origine. « Retirer » le sort de la liste s’il a été vendu ou gardé hors soirée.',
 };
 const aide = (s, cle) => (parAcheteur(s) && AIDE_ACHETEUR[cle]) || AIDE[cle];
@@ -380,7 +434,7 @@ function vueSoiree(idDemande) {
     </div>
     ${modifiable && gestion ? html`<div class="touches" role="group" aria-label="Nouvelle saisie" id="touches">${Object.entries(TYPES).map(([t, x]) => html`<button class="touche" data-type="${t}" data-act="saisie">${x.nom}<small>${x.aide}</small></button>`)}</div>` : ''}
     <div class="resultat-ligne" id="benefice"><span>Bénéfice de la soirée${s.etat === 'ouverte' ? ' (provisoire)' : ''}${bulle('Bénéfice de la soirée', aide(s, 'benefice'))}</span><span class="resultat">${aUEC(dec.resultat, true)}</span>
-      ${lotsDe(s.id).some(l => concernes(l.id).some(c => c.membre_id === moi().id)) ? html`<span class="meta">Ma part : ${aUEC(maPart(s), true)}</span>` : ''}</div>
+      ${lotsDe(s.id).some(l => concernes(l.id).some(c => c.membre_id === moi().id)) ? html`<span class="meta">Ma part : ${aUEC(maPart(s), true)}${parAcheteur(s) ? html` · Net en poche : ${aUEC((origineSoldes(s).find(x => x.id === moi().id) || { net: 0 }).net, true)}${bulle('Net en poche', AIDE.net)}` : ''}</span>` : ''}</div>
     <div class="grille">
       <div>
         <section class="bloc" id="participants"><h2>Participants <small>${presents(s.id).length}</small></h2>
@@ -395,8 +449,19 @@ function vueSoiree(idDemande) {
         <section class="bloc" id="saisies"><h2><span>Saisies <small>${mouvementsDe(s.id).filter(m => m.etat === 'actif').length}</small>${bulle('Saisies', AIDE.saisies)}</span></h2>
           ${vueSaisies(s)}
         </section>
+        ${vueNotes(s, gestion)}
       </div>
     </div>`;
+}
+
+// Notes partagées de la soirée (1.4) : chacun ajoute une ligne, signée et datée. Pas un chat.
+function vueNotes(s, gestion) {
+  const notes = (E().notes || []).filter(n => n.soiree_id === s.id).slice().reverse();
+  if (!notes.length && !gestion) return '';
+  return html`<section class="bloc" id="notes"><h2><span>Notes <small>${notes.length}</small></span></h2>
+    ${gestion ? html`<form data-form="note" class="note-form"><label for="f-note" class="sr">Nouvelle note</label><textarea id="f-note" name="texte" maxlength="500" rows="2" placeholder="Un prix, un lieu, qui garde quoi…" required></textarea><button class="principal">Ajouter la note</button><p class="erreur" id="e-note" role="alert"></p></form>` : ''}
+    ${notes.length ? html`<ul class="liste notes">${notes.map(n => html`<li><span class="corps"><span>${n.texte}</span><span class="meta">${pseudo(n.membre_id)} · ${dateCourte(n.le)}</span></span></li>`)}</ul>` : html`<p class="vide">Pas encore de note.</p>`}
+  </section>`;
 }
 
 // Filtre « Mes saisies / Toutes » et recherche. La liste se redessine seule, sans perdre la saisie en cours.
@@ -446,18 +511,29 @@ function vueLots(s, modifiable) {
     const etat = { reporte: nouveau ? 'Reporté, chacun garde son stock' : `Reporté, gardé par ${pseudo(l.garde_par)}`, repris: nouveau ? 'Stock ramené ou retiré' : 'Repris dans une autre soirée', termine: '' }[l.etat] || '';
     const ouvert = modifiable && l.etat === 'ouvert';
     return html`<div class="lot" data-id="${l.id}">
-      <div class="lot-tete"><h3>${m.nom}${l.lot_origine_id ? ' (stock reporté)' : ''}</h3>${aUEC(calc.resultat, true)}</div>
+      <div class="lot-tete"><h3>${libelleLot(l)}${l.lot_origine_id ? ' (stock reporté)' : ''}</h3>${aUEC(calc.resultat, true)}</div>
       <p class="lot-chiffres">Stock ${nq.format(calc.stock)} ${m.unite} · coût moyen ${nf.format(calc.cout_moyen)} aUEC/${m.unite}${!nouveau && l.regle_pertes === 'acheteur' ? ' · pertes à la charge des acheteurs' : ''}${etat ? ` · ${etat}` : ''}</p>
       ${nouveau && calc.detail && Object.keys(calc.detail).length ? vueParAcheteur(calc, m) : ''}
-      <div class="puces-tete"><span class="puces-titre">Partagent le bénéfice :${i === 0 ? bulle('Pastilles', aide(s, 'pastilles')) : ''}</span>${ouvert ? html`<button class="discret" data-act="regle" data-lot="${l.id}">Règle de partage</button>` : ''}</div>
+      ${nouveau ? vueVentesLot(calc, m) : html`<div class="puces-tete"><span class="puces-titre">Partagent le bénéfice :${i === 0 ? bulle('Pastilles', aide(s, 'pastilles')) : ''}</span>${ouvert ? html`<button class="discret" data-act="regle" data-lot="${l.id}">Règle de partage</button>` : ''}</div>
       <div class="puces" role="group" aria-label="Qui partage le bénéfice de ce lot">
         ${liste.map(c => {
           const verrou = ach.has(c.membre_id) && c.actif === 'oui';
           return html`<button class="pastille ${verrou ? 'verrou' : ''}" aria-pressed="${c.actif === 'oui'}" ${verrou ? html`aria-disabled="true"` : ouvert ? '' : 'disabled'} data-act="${verrou ? '' : 'concerne'}" data-lot="${l.id}" data-membre="${c.membre_id}" title="${verrou ? 'Acheteur : partage toujours le bénéfice de son lot' : c.actif === 'oui' ? 'Touche une part du bénéfice' : 'Pas de part'}">${pseudo(c.membre_id)}${Number(c.parts) !== 1 && c.actif === 'oui' ? ` ×${c.parts}` : ''}${verrou ? ' (acheteur)' : ''}</button>`;
         })}
-      </div>
+      </div>`}
     </div>`;
   });
+}
+
+// Règle par acheteur (1.4) : chaque vente garde son partage. On liste les ventes faites et qui a touché quoi.
+function vueVentesLot(calc, m) {
+  const ventes = calc.ventes || [];
+  if (!ventes.length) return html`<p class="meta">Pas encore de vente. Le partage se choisit dans chaque vente.</p>`;
+  return html`<details class="par-acheteur"><summary>Ventes de ce lot <small class="meta">${ventes.length}</small></summary><ul class="liste ventes-lot">
+    ${ventes.map(v => { const mv = E().mouvements.find(x => x.id === v.id) || {}; const rb = Object.entries(v.rembourse || {}).filter(([, x]) => x);
+      return html`<li><span class="corps"><span class="l1"><span><b>${v.type === 'vente' ? 'Vente' : 'Perte partagée'}</b> ${nq.format(Number(mv.quantite))} ${m.unite}${v.type === 'vente' ? html` · ${pseudo(mv.membre_id)} encaisse ${aUEC(Number(mv.montant_total))}` : ''}</span>${aUEC(v.gain, true)}</span>
+        <span class="meta">${rb.length ? html`Remboursé : ${rb.map(([id, x], i) => html`${i ? ', ' : ''}${pseudo(id)} ${aUEC(x)}`)} · ` : ''}${v.type === 'vente' ? 'Bénéfice' : 'Perte'} : ${Object.entries(v.repartition).map(([id, x], i) => html`${i ? ', ' : ''}${pseudo(id)}${v.parts[id] !== 1 ? ` (×${v.parts[id]})` : ''} ${aUEC(x, true)}`)}</span></span></li>`; })}
+  </ul></details>`;
 }
 
 // Lot de la règle par acheteur : ce que chaque acheteur a mis, ce qui est sorti de son stock, ce qui lui reste.
@@ -481,7 +557,7 @@ function vueReportes(s, gestion) {
     const unit = r.quantite ? r.cout / r.quantite : 0;
     const peutRamener = r.proprio ? (r.proprio === moi().id || gestion) : gestion;
     const peutRetirer = r.proprio && (r.proprio === moi().id || rang() >= 2);
-    return html`<li data-id="r-${r.lot.id}-${r.proprio || ''}"><span>${m.nom} · <b>${nq.format(r.quantite)} ${m.unite}</b>${r.proprio ? html` à <b>${qui}</b>` : ''}<br><span class="meta">Coût ${nf.format(unit)} aUEC/${m.unite}, soit ${nf.format(r.cout)} aUEC · ${r.proprio ? '' : `gardé par ${qui}, `}depuis ${r.origine.nom}</span></span>
+    return html`<li data-id="r-${r.lot.id}-${r.proprio || ''}"><span>${libelleLot(r.lot)} · <b>${nq.format(r.quantite)} ${m.unite}</b>${r.proprio ? html` à <b>${qui}</b>` : ''}<br><span class="meta">Coût ${nf.format(unit)} aUEC/${m.unite}, soit ${nf.format(r.cout)} aUEC · ${r.proprio ? '' : `gardé par ${qui}, `}depuis ${r.origine.nom}</span></span>
       ${peutRamener || peutRetirer ? html`<span class="actions">${peutRamener ? html`<button data-act="ramener" data-lot="${r.lot.id}" data-membre="${r.proprio || ''}" aria-label="Ramener ${m.nom}${r.proprio ? ' de ' + qui : ''} dans cette soirée">Ramener</button>` : ''}${peutRetirer ? html`<button class="discret" data-act="retirerStock" data-lot="${r.lot.id}" data-membre="${r.proprio}" aria-label="Retirer le stock de ${m.nom} de ${qui}">Retirer</button>` : ''}</span>` : ''}</li>`;
   })}</ul></section>`;
 }
@@ -497,11 +573,22 @@ function vueDecompte(s) {
     ${dec.regles.length ? html`<details style="margin-top:12px"><summary>Virements déjà réglés <small class="meta">${dec.regles.length}</small></summary><ul class="liste">
       ${dec.regles.map(r => html`<li><span>${pseudo(r.de)} a viré ${aUEC(r.montant)} à ${pseudo(r.a)}<br><span class="meta">Marqué réglé par ${pseudo(r.regle_par)}</span></span>${peutAnnulerRegle(r) ? html`<button class="discret" data-act="annulerRegle" data-virement="${r.id}">Pas réglé en fait</button>` : ''}</li>`)}
     </ul></details>` : ''}
-    <details style="margin-top:12px"><summary>Détail des soldes</summary>
+    ${parAcheteur(s) ? vueOrigineSoldes(s) : html`<details style="margin-top:12px"><summary>Détail des soldes</summary>
       <table><thead><tr><th>Membre</th><th class="n">Solde de la soirée</th></tr></thead>
       <tbody>${ids.map(id => html`<tr><td>${pseudo(id)}</td><td class="n">${aUEC(dec.soldes[id], true)}</td></tr>`)}</tbody></table>
       <p class="meta" style="margin-top:8px">Solde positif : on lui doit. Négatif : il doit. Le solde compte le remboursement de ce qu’il a avancé, plus sa part du bénéfice.</p>
-    </details>`;
+    </details>`}`;
+}
+
+// Règle par acheteur (1.4) : d'où vient le solde de chacun, et ce qu'il garde en poche une fois tout réglé.
+function vueOrigineSoldes(s) {
+  const lignes = origineSoldes(s).filter(x => x.solde || x.paye || x.encaisse);
+  return html`<details style="margin-top:12px"><summary>D’où viennent ces montants</summary>
+    <table class="empile"><thead><tr><th>Membre</th><th class="n">Remboursé</th><th class="n">Part du bénéfice</th><th class="n">Encaissé</th><th class="n">Solde</th><th class="n">Net en poche</th></tr></thead>
+    <tbody>${lignes.map(x => html`<tr><td class="titre-carte">${pseudo(x.id)}</td><td class="n" data-label="Remboursé">${aUEC(x.rembourse)}</td><td class="n" data-label="Part du bénéfice">${aUEC(x.part, true)}</td><td class="n" data-label="Encaissé">${aUEC(x.encaisse)}</td><td class="n" data-label="Solde">${aUEC(x.solde, true)}</td><td class="n" data-label="Net en poche">${aUEC(x.net, true)}</td></tr>`)}</tbody></table>
+    <p class="meta" style="margin-top:8px">Solde = remboursé + part du bénéfice − encaissé. Positif : on lui doit. Négatif : il doit aux autres, ce n’est pas une perte.</p>
+    <p class="meta">Net en poche = encaissé − achats payés + solde : ce qu’il garde une fois tous les virements faits. L’écart avec sa part est le coût de son stock pas encore vendu.</p>
+  </details>`;
 }
 
 function vueMouvement(m, s) {
@@ -509,8 +596,8 @@ function vueMouvement(m, s) {
   const ma = marchandise(lot.marchandise_id);
   const peutAnnuler = m.etat === 'actif' && (m.type === 'transfert' ? !m.version_de && (rang() >= 2 || m.saisi_par === moi().id) : (rang() >= 2 || (m.saisi_par === moi().id && s.etat === 'ouverte')));
   const corrigee = m.version_de && m.type !== 'transfert' ? ' · corrigée' : '';
-  const benef = String(m.beneficiaires || '').split(',').filter(Boolean);
-  const precisions = [m.stock_de && m.stock_de !== m.membre_id ? `stock de ${pseudo(m.stock_de)}` : '', benef.length ? `bénéfice : ${benef.map(pseudo).join(', ')}` : '', m.partage === 'oui' ? 'perte partagée' : ''].filter(Boolean).join(', ');
+  const benef = lireBenef(m.beneficiaires).map(b => pseudo(b.id) + (b.parts !== null && b.parts !== 1 ? ` ×${b.parts}` : '')).join(', ');
+  const precisions = [m.stock_de && m.stock_de !== m.membre_id ? `stock de ${pseudo(m.stock_de)}` : '', m.partage === 'oui' ? 'perte partagée' : '', benef ? `${m.type === 'perte' ? 'entre' : 'bénéfice'} : ${benef}` : ''].filter(Boolean).join(', ');
   return html`<li data-id="${m.id}"><span class="corps ${m.etat === 'annule' ? 'annule' : ''}">
       <span class="l1"><span><b>${nomType(m)}</b> ${nq.format(Number(m.quantite))} ${ma.unite} ${ma.nom}</span>${Number(m.montant_total) ? aUEC(Number(m.montant_total)) : ''}</span>
       <span class="meta">${pseudo(m.membre_id)}${m.lieu ? `, ${m.lieu}` : ''}${m.cause ? `, ${m.cause}` : ''}${precisions ? ` · ${precisions}` : ''} · ${dateCourte(m.saisi_le)}${corrigee}${m.etat === 'annule' ? ' · annulée' : ''}</span>
@@ -590,6 +677,7 @@ function phraseJournal(j) {
     case 'pseudo': return d.pseudo || '';
     case 'statut': return `${pseudo(j.cible)} devient ${LIBELLE_STATUT[d.statut] || d.statut}`;
     case 'valider_acces': case 'refuser_acces': case 'retirer_acces': case 'retablir_acces': return pseudo(j.cible);
+    case 'note': return `Note ajoutée dans ${nomSoiree(j.cible)}`;
     default: return '';
   }
 }
@@ -677,7 +765,8 @@ function fenetreSaisie(type, mvt, valeurs) {
   const surLot = type === 'vente' || type === 'perte';
   // Stock disponible, en comptant celui que la saisie corrigée consomme déjà.
   const stockDispo = l => ((s.decompte.lots[l.id] || {}).stock || 0) + (mvt && mvt.lot_id === l.id && surLot && TYPES[mvt.type] && (mvt.type === 'vente' || mvt.type === 'perte') ? Number(mvt.quantite) : 0);
-  const lots = lotsDe(s.id).filter(l => (l.etat === 'ouvert' || (mvt && l.id === mvt.lot_id)) && stockDispo(l) > 1e-9);
+  // Le stock acheté d'abord, le butin ensuite : une vente propose par défaut de vendre l'achat (1.4).
+  const lots = lotsDe(s.id).filter(l => (l.etat === 'ouvert' || (mvt && l.id === mvt.lot_id)) && stockDispo(l) > 1e-9).sort((a, b) => (a.butin === 'oui') - (b.butin === 'oui'));
   // Stock reporté vendable directement : seulement l'ancienne règle. Avec la règle par acheteur, on le ramène d'abord.
   const reportes = type === 'vente' && !mvt ? E().lots.filter(l => l.etat === 'reporte' && !lotParAcheteur(l)) : [];
   const qui = presents(s.id).map(p => p.membre_id);
@@ -690,74 +779,154 @@ function fenetreSaisie(type, mvt, valeurs) {
   S.corrige = mvt || null;
   ouvrirFenetre(html`<form data-form="saisie" data-type="${type}" data-mvt="${mvt ? mvt.id : ''}" data-client="${crypto.randomUUID()}" novalidate>
     <h2>${mvt ? 'Corriger la saisie' : TYPES[type].nom}</h2>
+    ${type === 'achat' ? html`<p class="rappel-soute"><span aria-hidden="true">▲</span> Déclare seulement ce qui est chargé en soute.</p>` : ''}
     ${mvt ? html`<div class="champ"><label for="f-type">Type de saisie</label><select id="f-type" name="type" data-change="typeSaisie">${Object.entries(TYPES).map(([t, x]) => html`<option value="${t}" ${t === type ? 'selected' : ''}>${x.nom}</option>`)}</select></div>` : ''}
     ${surLot ? html`<div class="champ"><label for="f-lot">Lot</label><select id="f-lot" name="lot_id" required>
-        ${lots.map(l => html`<option value="${l.id}" ${l.id === lotChoisi ? 'selected' : ''}>${marchandise(l.marchandise_id).nom} · stock ${nq.format(stockDispo(l))} ${marchandise(l.marchandise_id).unite}</option>`)}
+        ${lots.map(l => html`<option value="${l.id}" ${l.id === lotChoisi ? 'selected' : ''}>${libelleLot(l)} · stock ${nq.format(stockDispo(l))} ${marchandise(l.marchandise_id).unite}</option>`)}
         ${reportes.map(l => html`<option value="reporte:${l.id}">${marchandise(l.marchandise_id).nom} · stock reporté, gardé par ${pseudo(l.garde_par)}</option>`)}
-      </select></div><div id="z-stock"></div>`
+      </select></div>`
     : html`<div class="champ"><label for="f-marc">Marchandise</label><input id="f-marc" name="marchandise" list="l-marc" autocomplete="off" required value="${v.marchandise || ''}" placeholder="Choisis dans la liste ou tape un nom">
         <datalist id="l-marc">${listeMarchandises().map(n => html`<option value="${n}"></option>`)}</datalist>
         <p class="aide" id="a-marc" aria-live="polite"></p>
         <div id="z-unite" hidden style="margin-top:8px"><label for="f-unite">Unité de cette nouvelle marchandise (ne changera plus)</label><select id="f-unite" name="unite"><option>SCU</option><option>unités</option><option>boîtes</option></select></div>
       </div>`}
-    <div class="champ"><label for="f-qte" id="l-qte">Quantité</label><input id="f-qte" name="quantite" inputmode="decimal" required placeholder="ex. 120" value="${v.quantite || ''}"></div>
+    <div class="champ"><div class="prix-tete"><label for="f-qte" id="l-qte">Quantité</label>${surLot ? html`<button type="button" class="discret petit" data-tout>${type === 'vente' ? 'Tout vendre' : 'Tout le stock'}</button>` : ''}</div><input id="f-qte" name="quantite" inputmode="decimal" required placeholder="ex. 120" value="${v.quantite || ''}"></div>
     ${avecPrix ? html`<div class="champ"><div class="prix-tete"><label for="f-prix" id="l-prix">Prix total</label><span class="bascule" role="group" aria-label="Le prix saisi est"><button type="button" aria-pressed="true" data-prix="total">Total</button><button type="button" aria-pressed="false" data-prix="unitaire">Par unité</button></span></div>
         <div class="suffixe-wrap"><input id="f-prix" name="prix" inputmode="decimal" required placeholder="ex. 1.7M ou 250k" value="${Number(v.prix) ? v.prix : ''}" aria-describedby="s-prix a-prix"><span class="suffixe" id="s-prix">aUEC au total</span></div>
         <p class="aide" id="a-prix" aria-live="polite"></p></div>` : ''}
+    ${surLot ? html`<p class="apercu" id="apercu" aria-live="polite"></p>` : ''}
+    ${type === 'vente' ? html`<details class="plus-options" id="z-plus"><summary><span id="r-plus"></span> <span class="modifier">Modifier</span></summary>` : ''}
     <div class="champ"><label for="f-qui">${libelleQui}</label><select id="f-qui" name="membre_id">${qui.map(id => html`<option value="${id}" ${id === (v.membre_id || moi().id) ? 'selected' : ''}>${pseudo(id)}</option>`)}</select></div>
-    <div id="z-benef"></div>
+    <div id="z-stock"></div><div id="z-benef"></div>
     <div class="ligne-2">
       <div class="champ"><label for="f-lieu">Lieu (facultatif)</label><input id="f-lieu" name="lieu" list="l-lieu" maxlength="80" autocomplete="off" value="${v.lieu !== undefined ? v.lieu : lieuParDefaut(type, s, lotChoisi)}"><datalist id="l-lieu">${derniersLieux().map(l => html`<option value="${l}"></option>`)}</datalist></div>
       ${type === 'perte' || type === 'butin' ? html`<div class="champ"><label for="f-cause">Cause (facultatif)</label><input id="f-cause" name="cause" maxlength="120" placeholder="${type === 'perte' ? 'ex. vaisseau détruit' : 'ex. épave'}" value="${v.cause || ''}"></div>` : ''}
     </div>
+    ${type === 'vente' ? html`</details>` : ''}
     <p class="erreur" id="e-saisie" role="alert"></p>
     <div class="pied"><button type="button" class="discret" data-act="fermer">${mvt ? 'Ne rien changer' : 'Ne rien saisir'}</button><button class="principal">${mvt ? 'Enregistrer la correction' : `Enregistrer ${TYPES[type].nom.toLowerCase()}`}</button></div>
   </form>`, f => brancherSaisie(f, type, s, v));
 }
 
 // Valeurs du formulaire, pour le redessiner quand on change le type d'une saisie corrigée.
-const valeursSaisie = form => ({ quantite: form.quantite.value, prix: form.prix ? form.prix.value : '', membre_id: form.membre_id.value, lieu: form.lieu.value, cause: form.cause ? form.cause.value : '', lot_id: form.lot_id ? form.lot_id.value : (S.corrige || {}).lot_id, marchandise: form.marchandise ? form.marchandise.value : undefined, stock_de: form.stock_de ? form.stock_de.value : undefined, partage: form.partage ? form.partage.checked : undefined });
+const valeursSaisie = form => ({ quantite: form.quantite.value, prix: form.prix ? form.prix.value : '', membre_id: form.membre_id.value, lieu: form.lieu.value, cause: form.cause ? form.cause.value : '', lot_id: form.lot_id ? form.lot_id.value : (S.corrige || {}).lot_id, marchandise: form.marchandise ? form.marchandise.value : undefined, stock_de: form.stock_de ? form.stock_de.value : undefined, partage: form.partage ? form.partage.checked : undefined, beneficiaires: lirePartageForm(form).map(b => `${b.id}:${b.parts}`).join(',') });
+// Partage coché dans la fenêtre : [{ id, parts }]. Le propriétaire du stock, verrouillé, compte toujours.
+const lirePartageForm = form => [...form.querySelectorAll('input[name="beneficiaire"]')].filter(x => x.checked).map(x => ({ id: x.value, parts: Math.max(0, Number((form.querySelector(`[name="parts-${x.value}"]`) || {}).value) || 0) })).filter(b => b.parts > 0);
 
-// Règle par acheteur : « Stock de » (vente, perte), « Ce bénéfice va à » (vente), « Partager la perte » (perte).
+// Règle par acheteur : « Stock de » (vente, perte), partage avec les parts (vente, perte partagée).
+// 1.4 : le partage est celui de la vente, repris de la dernière vente du lot ; « Stock de » caché s'il n'y a qu'un propriétaire.
 function vueChampsAcheteur(f, type, v, lot) {
   const zs = f.querySelector('#z-stock'), zb = f.querySelector('#z-benef');
   if (!zs) return;
-  if (!lotParAcheteur(lot)) { zs.innerHTML = ''; zb.innerHTML = ''; return; }
   const form = f.querySelector('form');
+  form._dispo = null;
+  if (!lotParAcheteur(lot)) { zs.innerHTML = ''; zb.innerHTML = ''; return; }
+  const s = soiree(lot.soiree_id);
   const m = marchandise(lot.marchandise_id);
   const dispo = { ...stockParMembre(lot) };
   // Une correction rend d'abord ce que la saisie corrigée avait pris à son propriétaire.
   const c = S.corrige;
   if (c && c.lot_id === lot.id && c.stock_de && (c.type === 'vente' || c.type === 'perte')) {
     const d0 = dispo[c.stock_de] || { quantite: 0, cout: 0 };
-    dispo[c.stock_de] = { quantite: d0.quantite + Number(c.quantite), cout: d0.cout };
+    const det = ((s.decompte.lots[lot.id] || {}).detail || {})[c.stock_de];
+    const unit = d0.quantite ? d0.cout / d0.quantite : det && det.achete ? det.achete_cout / det.achete : 0;
+    dispo[c.stock_de] = { quantite: d0.quantite + Number(c.quantite), cout: d0.cout + unit * Number(c.quantite) };
   }
-  const ids = Object.keys(dispo);
+  form._dispo = dispo;
+  const ids = Object.keys(dispo).filter(id => dispo[id].quantite > 1e-9);
   const vendeur = form.membre_id.value;
   const actuel = form.stock_de && form.dataset.stockTouche ? form.stock_de.value : v.stock_de;
   const choix = actuel && (actuel === 'commun' || ids.includes(actuel)) ? actuel : ids.includes(vendeur) ? vendeur : ids.length === 1 ? ids[0] : '';
-  zs.innerHTML = html`<div class="champ"><label for="f-stock">Stock de</label><select id="f-stock" name="stock_de" required>
+  zs.innerHTML = ids.length === 1 ? html`<input type="hidden" name="stock_de" value="${ids[0]}">`.s
+    : html`<div class="champ"><label for="f-stock">Stock de</label><select id="f-stock" name="stock_de" required>
       <option value="" ${choix ? '' : 'selected'} disabled>Choisis de quel stock</option>
       ${ids.map(id => html`<option value="${id}" ${id === choix ? 'selected' : ''}>${pseudo(id)} : ${nq.format(dispo[id].quantite)} ${m.unite}</option>`)}
-      ${ids.length > 1 ? html`<option value="commun" ${choix === 'commun' ? 'selected' : ''}>Commun (au prorata de chacun)</option>` : ''}
+      <option value="commun" ${choix === 'commun' ? 'selected' : ''}>Commun (au prorata de chacun)</option>
     </select><p class="aide">Le prix d’achat de ces unités rembourse leur acheteur.</p></div>`.s;
-  if (type === 'vente') {
-    const cochables = concernes(lot.id).filter(x => x.actif === 'oui').map(x => x.membre_id);
-    const choisis = String(v.beneficiaires || '').split(',').filter(Boolean);
-    zb.innerHTML = html`<fieldset class="champ"><legend>Ce bénéfice va à</legend><div class="puces">
-      ${cochables.map(id => html`<label class="case"><input type="checkbox" name="beneficiaire" value="${id}" ${!choisis.length || choisis.includes(id) ? 'checked' : ''}> ${pseudo(id)}</label>`)}
-      </div><p class="aide">Par défaut, ceux du lot. Décoche ceux qui ne doivent rien toucher sur cette vente. Le propriétaire du stock vendu garde toujours sa part.</p></fieldset>`.s;
-  } else if (type === 'perte') {
-    zb.innerHTML = html`<label class="case"><input type="checkbox" name="partage" ${v.partage ? 'checked' : ''}> Partager cette perte entre les personnes du lot</label>
-      <p class="aide">Sinon, la perte reste à celui à qui appartenait le stock.</p>`.s;
-  } else zb.innerHTML = '';
+  const partageVisible = type === 'vente' || (type === 'perte' && form.partage ? form.partage.checked : type === 'perte' && v.partage);
+  // État actuel des cases, gardé quand on change de stock.
+  const avant = Object.fromEntries([...form.querySelectorAll('input[name="beneficiaire"]')].map(x => [x.value, { coche: x.checked, parts: (form.querySelector(`[name="parts-${x.value}"]`) || {}).value }]));
+  const lus = lireBenef(v.beneficiaires);
+  let lignes = lus.length ? lus.map(b => ({ id: b.id, parts: b.parts === null ? partsLot(lot.id, b.id) : b.parts, coche: true })) : partageParDefaut(lot, s);
+  for (const p of presents(s.id)) if (!lignes.some(b => b.id === p.membre_id)) lignes.push({ id: p.membre_id, parts: 1, coche: false });
+  const proprios = choix === 'commun' ? ids : choix ? [choix] : [];
+  for (const id of proprios) if (!lignes.some(b => b.id === id)) lignes.push({ id, parts: partsLot(lot.id, id), coche: true });
+  const titre = type === 'vente' ? 'Ce bénéfice va à' : 'Cette perte se partage entre';
+  const caseHtml = b => {
+    const a = avant[b.id];
+    const verrou = proprios.includes(b.id);
+    const coche = verrou || (a ? a.coche : b.coche);
+    return html`<div class="ligne-part"><label class="case"><input type="checkbox" name="beneficiaire" value="${b.id}" ${coche ? 'checked' : ''} ${verrou ? 'disabled' : ''}> ${pseudo(b.id)}${b.nouveau ? html` <span class="nouveau">nouveau</span>` : ''}${verrou ? html` <span class="meta">(son stock)</span>` : ''}</label>
+      <label class="parts"><input type="number" name="parts-${b.id}" min="0" max="100" step="0.5" inputmode="decimal" value="${a && a.parts !== undefined ? a.parts : b.parts}" aria-label="Parts de ${pseudo(b.id)}"> part</label></div>`;
+  };
+  const liste = html`<fieldset class="champ partage"><legend>${titre}</legend>${lignes.map(caseHtml)}
+    <p class="aide">${type === 'vente' ? 'Repris de la dernière vente du lot. Change les cases ou les parts : seule cette vente change. ' : ''}Le propriétaire du stock garde toujours sa part.</p></fieldset>`;
+  if (type === 'vente') zb.innerHTML = liste.s;
+  else if (type === 'perte') zb.innerHTML = html`<label class="case"><input type="checkbox" name="partage" ${partageVisible ? 'checked' : ''}> Partager cette perte</label>
+      <p class="aide">Sinon, la perte reste à celui à qui appartenait le stock.</p>${partageVisible ? liste : ''}`.s;
+  else zb.innerHTML = '';
+}
+
+// Aperçu d'une vente ou d'une perte (1.4) : qui est remboursé, et qui touche combien. Règle par acheteur seulement.
+function majApercu(form, type, lot) {
+  const el = form.querySelector('#apercu');
+  if (!el) return;
+  const dispo = form._dispo;
+  const q = lireMontant(form.quantite.value);
+  const sd = form.stock_de && form.stock_de.value;
+  if (!dispo || !q || !sd) { el.textContent = ''; return; }
+  const ids = sd === 'commun' ? Object.keys(dispo).filter(id => dispo[id].quantite > 1e-9) : [sd];
+  const totQ = ids.reduce((a, id) => a + dispo[id].quantite, 0);
+  if (!totQ || q > totQ + 1e-9) { el.textContent = `Il ne reste que ${nq.format(totQ)} ${marchandise(lot.marchandise_id).unite} dans ce stock.`; return; }
+  const rb = Object.fromEntries(ids.map(id => { const qi = sd === 'commun' ? q * dispo[id].quantite / totQ : q; return [id, qi * dispo[id].cout / dispo[id].quantite]; }));
+  const cout = Object.values(rb).reduce((a, b) => a + b, 0);
+  const p = form.prix ? lireMontant(form.prix.value) : 0;
+  if (type === 'vente' && p === null) { el.textContent = ''; return; }
+  const total = type === 'vente' ? Math.round(form.dataset.prix === 'total' ? p : p * q) : 0;
+  const gain = total - cout;
+  const partagee = type === 'vente' || (form.partage && form.partage.checked);
+  const parts = partagee ? lirePartageForm(form) : ids.map(id => ({ id, parts: 1 }));
+  for (const id of ids) if (!parts.some(b => b.id === id)) parts.push({ id, parts: partsLot(lot.id, id) });
+  const tot = parts.reduce((a, b) => a + b.parts, 0) || 1;
+  const rembourse = type === 'vente' ? `${ids.map(id => `${pseudo(id)} remboursé de ${nf.format(rb[id])}`).join(', ')}. ` : '';
+  el.textContent = `Aperçu : ${rembourse}${gain >= 0 ? 'Bénéfice' : 'Perte'} ${nf.format(Math.abs(gain))} : ${parts.map(b => `${pseudo(b.id)} ${nf.format(gain * b.parts / tot)}`).join(', ')}.`;
+}
+
+// Résumé de la fenêtre de vente courte (1.4) : encaissé par qui, quel stock, partagé à combien.
+function majResume(form) {
+  const r = form.querySelector('#r-plus');
+  if (!r) return;
+  const qui = form.membre_id.value;
+  const sd = form.stock_de ? form.stock_de.value : '';
+  const n = lirePartageForm(form).length;
+  r.textContent = [qui === moi().id ? 'Encaissé par toi' : `Encaissé par ${pseudo(qui)}`, sd ? (sd === 'commun' ? 'stock commun' : sd === moi().id ? 'ton stock' : `stock de ${pseudo(sd)}`) : '', n ? `partagé à ${n}` : ''].filter(Boolean).join(', ');
 }
 
 function brancherSaisie(f, type, s, v = {}) {
   const form = f.querySelector('form');
   form.dataset.prix = 'total';
   const lotChoisi = () => form.lot_id && E().lots.find(l => l.id === form.lot_id.value);
-  const majAcheteur = () => vueChampsAcheteur(f, type, v, lotChoisi());
+  const majFin = () => { majApercu(form, type, lotChoisi()); majResume(form); };
+  const majAcheteur = () => { vueChampsAcheteur(f, type, v, lotChoisi()); majFin(); };
+  // Prix suggéré (1.4) : le dernier prix unitaire de la soirée, tant que personne n'a touché au prix.
+  const marchandiseId = () => { const l = lotChoisi(); if (l) return l.marchandise_id; const m = form.marchandise && trouverMarchandise(form.marchandise.value); return m ? m.id : null; };
+  const suggerer = () => {
+    if (!form.prix || S.corrige || form.dataset.prixTouche || (form.prix.value && !form.dataset.suggere)) return;
+    const id = marchandiseId();
+    const p = id && prixSuggere(s, id, type, form.lieu.value);
+    if (p) {
+      form.prix.value = String(p); form.dataset.suggere = '1'; form.dataset.prix = 'unitaire';
+      f.querySelectorAll('button[data-prix]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.prix === 'unitaire')));
+    } else if (form.dataset.suggere) { form.prix.value = ''; delete form.dataset.suggere; }
+  };
+  // Stock disponible du choix actuel, pour « Tout vendre ».
+  const stockChoisi = () => {
+    const l = lotChoisi(); if (!l) return 0;
+    const sd = form.stock_de && form.stock_de.value;
+    if (form._dispo && sd) return sd === 'commun' ? Object.values(form._dispo).reduce((a, d) => a + d.quantite, 0) : (form._dispo[sd] || {}).quantite || 0;
+    const c = S.corrige;
+    return ((s.decompte.lots[l.id] || {}).stock || 0) + (c && c.lot_id === l.id && (c.type === 'vente' || c.type === 'perte') ? Number(c.quantite) : 0);
+  };
   const unite = () => {
     if (form.lot_id) return marchandise((E().lots.find(l => l.id === form.lot_id.value.replace('reporte:', '')) || {}).marchandise_id).unite || 'unité';
     const m = trouverMarchandise(form.marchandise.value);
@@ -774,7 +943,7 @@ function brancherSaisie(f, type, s, v = {}) {
     if (p === null) { a.textContent = 'Montant non reconnu. Exemples : 1.7M, 250k, 1 761 000.'; return; }
     const tot = total ? p : (q ? p * q : null);
     const unit = total ? (q ? p / q : null) : p;
-    a.textContent = `Total ${tot === null ? '?' : nf.format(tot)} aUEC${unit === null ? '' : `, soit ${nf.format(unit)} par ${unite()}`}`;
+    a.textContent = `Total ${tot === null ? '?' : nf.format(tot)} aUEC${unit === null ? '' : `, soit ${nf.format(unit)} par ${unite()}`}${form.dataset.suggere ? '. Prix suggéré : le dernier de la soirée, à vérifier.' : ''}`;
   };
   const majMarchandise = () => {
     if (!form.marchandise) return;
@@ -786,21 +955,28 @@ function brancherSaisie(f, type, s, v = {}) {
     f.querySelector('#a-marc').textContent = existe ? `${existe.nom} · unité : ${existe.unite}` : catalogue ? `${catalogue.nom} : marchandise du jeu, elle sera ajoutée à la liste.` : proche ? `Ça ressemble à « ${proche.nom} ». Vérifie avant d’en créer une nouvelle.` : nom ? 'Nouvelle marchandise : elle sera ajoutée à la liste.' : '';
   };
   form.addEventListener('input', e => {
-    if (e.target.name === 'prix' || e.target.name === 'quantite') majPrix();
-    if (e.target.name === 'marchandise') { majMarchandise(); majPrix(); }
+    if (e.target.name === 'prix') { form.dataset.prixTouche = '1'; delete form.dataset.suggere; }
+    if (e.target.name === 'prix' || e.target.name === 'quantite') { delete form.dataset.prixOk; majPrix(); }
+    if (e.target.name === 'marchandise') { majMarchandise(); suggerer(); majPrix(); }
+    if (e.target.name === 'lieu') { suggerer(); majPrix(); }
+    majFin();
   });
+  const tout = f.querySelector('[data-tout]');
+  if (tout) tout.addEventListener('click', () => { const q = stockChoisi(); if (q) { form.quantite.value = String(Math.round(q * 1000) / 1000); majPrix(); majFin(); } });
   form.addEventListener('change', e => {
-    if (e.target.name === 'lot_id') { if (type === 'vente' && !S.corrige) form.lieu.value = lieuParDefaut('vente', s, e.target.value.replace('reporte:', '')); delete form.dataset.stockTouche; majAcheteur(); majPrix(); }
+    if (e.target.name === 'lot_id') { if (type === 'vente' && !S.corrige) form.lieu.value = lieuParDefaut('vente', s, e.target.value.replace('reporte:', '')); delete form.dataset.stockTouche; majAcheteur(); suggerer(); majPrix(); }
     if (e.target.name === 'unite') majPrix();
-    if (e.target.name === 'stock_de') form.dataset.stockTouche = '1';
+    if (e.target.name === 'stock_de') { form.dataset.stockTouche = '1'; majAcheteur(); }
     if (e.target.name === 'membre_id' && !form.dataset.stockTouche) majAcheteur();
+    if (e.target.name === 'partage') majAcheteur();
+    majFin();
   });
   f.querySelectorAll('button[data-prix]').forEach(b => b.addEventListener('click', () => {
     form.dataset.prix = b.dataset.prix;
     f.querySelectorAll('button[data-prix]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
-    majPrix();
+    majPrix(); majFin();
   }));
-  majMarchandise(); majPrix(); majAcheteur();
+  majMarchandise(); suggerer(); majPrix(); majAcheteur();
 }
 
 async function envoyerSaisie(form) {
@@ -809,13 +985,23 @@ async function envoyerSaisie(form) {
   const err = form.querySelector('#e-saisie');
   const q = lireMontant(form.quantite.value);
   form.querySelectorAll('[aria-invalid]').forEach(x => x.removeAttribute('aria-invalid'));
-  const refuser = (champ, msg) => { champ.setAttribute('aria-invalid', 'true'); champ.focus(); err.textContent = msg; };
+  const refuser = (champ, msg) => { const det = champ.closest('details'); if (det) det.open = true; champ.setAttribute('aria-invalid', 'true'); champ.focus(); err.textContent = msg; };
   if (!q) return refuser(form.quantite, 'Indique une quantité supérieure à zéro.');
   let montant = 0;
   if (form.prix) {
     const p = lireMontant(form.prix.value);
     if (p === null) return refuser(form.prix, 'Indique un prix, par exemple 1.7M ou 250k.');
     montant = Math.round(form.dataset.prix === 'total' ? p : p * q);
+    // Alerte prix (1.4) : plus de 30 % d'écart avec la médiane des 5 dernières saisies. Une confirmation, pas un blocage.
+    const l = form.lot_id && E().lots.find(x => x.id === form.lot_id.value.replace('reporte:', ''));
+    const mid = l ? l.marchandise_id : (trouverMarchandise(form.marchandise.value) || {}).id;
+    const ref = mid && prixReference(mid, type, form.dataset.mvt);
+    const unit = montant / q;
+    if (ref && Math.abs(unit / ref - 1) > 0.3 && !form.dataset.prixOk) {
+      form.dataset.prixOk = '1';
+      form.querySelector('button.principal').textContent = 'Enregistrer quand même';
+      return refuser(form.prix, `Prix inhabituel : ${nf.format(unit)} aUEC par unité. D’habitude, environ ${nf.format(ref)}. Vérifie le prix, ou appuie encore pour enregistrer.`);
+    }
   }
   const d = { client_id: form.dataset.client, soiree_id: s.id, type, quantite: q, montant_total: montant, membre_id: form.membre_id.value, lieu: form.lieu.value, cause: form.cause ? form.cause.value : '' };
   if (form.stock_de) {
@@ -824,9 +1010,10 @@ async function envoyerSaisie(form) {
   }
   const cases = [...form.querySelectorAll('input[name="beneficiaire"]')];
   if (cases.length) {
-    const cochees = cases.filter(x => x.checked).map(x => x.value);
-    if (!cochees.length) return refuser(cases[0], 'Coche au moins une personne pour le bénéfice.');
-    d.beneficiaires = cochees.length === cases.length ? '' : cochees.join(',');
+    // 1.4 : la liste est toujours envoyée, avec les parts. Elle est figée sur cette vente.
+    const liste = lirePartageForm(form);
+    if (!liste.length) return refuser(cases[0], 'Coche au moins une personne, avec au moins une part.');
+    d.beneficiaires = liste.map(b => `${b.id}:${b.parts}`).join(',');
   }
   if (form.partage) d.partage = form.partage.checked;
   if (!form.dataset.mvt) {
@@ -952,12 +1139,15 @@ function fenetreClotureAcheteur(s, restants) {
     ${restants.map(l => { const m = marchandise(l.marchandise_id); return html`<fieldset class="bloc" style="margin-top:16px"><legend>${m.nom} : ${nq.format(s.decompte.lots[l.id].stock)} ${m.unite} invendus</legend>
       <p class="meta">${Object.entries(stockParMembre(l)).map(([id, r]) => `${pseudo(id)} garde ${nq.format(r.quantite)} ${m.unite}`).join(' · ')}</p>
       <label class="case"><input type="radio" name="choix-${l.id}" value="report" checked> Chacun garde son stock</label>
-      <label class="case"><input type="radio" name="choix-${l.id}" value="perte"> Compter le stock comme perdu (la perte reste à chacun)</label>
+      <label class="case"><input type="radio" name="choix-${l.id}" value="perte"> Compter le stock comme perdu</label>
+      <label class="case" style="margin-left:30px"><input type="checkbox" name="partage-${l.id}"> Partager cette perte entre les présents (sinon elle reste à chacun)</label>
     </fieldset>`; })}
     <p class="erreur" id="e-cloture" role="alert"></p>
     <div class="pied"><button type="button" class="discret" data-act="fermer">Ne pas clôturer</button><button class="principal">Clôturer la soirée</button></div>
   </form>`);
-  $fen.querySelector('form').dataset.lots = restants.map(l => l.id).join(',');
+  const form = $fen.querySelector('form');
+  form.dataset.lots = restants.map(l => l.id).join(',');
+  form.addEventListener('change', e => { if (e.target.name.startsWith('partage-') && e.target.checked) form['choix-' + e.target.name.slice(8)].value = 'perte'; });
 }
 
 // Règle par acheteur : ramener tout ou partie de son stock reporté dans cette soirée.
@@ -1045,7 +1235,7 @@ const ETAPES_VISITE = [
   { cible: '#nav a[href="#/"]', titre: 'Les soirées', texte: 'Ici, la liste des soirées en cours. Ouvre une soirée ou rejoins celle d’un autre membre.' },
   { cible: '#touches', titre: 'Les 4 touches', texte: AIDE.touches },
   { cible: '#benefice', titre: 'Le bénéfice', texte: AIDE.benefice },
-  { cible: '#lots', titre: 'Les lots', texte: AIDE.lots + ' Les pastilles sous chaque lot disent qui partage son bénéfice.' },
+  { cible: '#lots', titre: 'Les lots', texte: AIDE_ACHETEUR.lots },
   { cible: '#reportes', titre: 'Le stock reporté', texte: AIDE.reporte },
   { cible: '#virements', titre: 'Qui vire combien à qui', texte: AIDE.virements },
   { cible: '#saisies', titre: 'Les saisies', texte: 'Filtre tes saisies, cherche-en une, corrige-la ou annule-la.' },
@@ -1262,10 +1452,11 @@ document.addEventListener('submit', e => {
       form.querySelectorAll('input[type=number]').forEach(i => { parts[i.name] = Number(i.value) || 0; });
       return agir('regleLot', { lot_id: form.dataset.lot, regle_pertes: form.regle_pertes ? form.regle_pertes.value : undefined, parts }, 'Règle enregistrée').then(fermer).catch(() => {});
     },
+    note: () => agir('ajouterNote', { soiree_id: S.soireeId, texte: form.texte.value }, 'Note ajoutée').catch(err => { form.querySelector('#e-note').textContent = err.message; }),
     cloture: () => {
       const stock = {};
       for (const id of form.dataset.lots.split(',').filter(Boolean)) {
-        stock[id] = { choix: form['choix-' + id].value, ...(form['garde-' + id] ? { garde_par: form['garde-' + id].value, benefice: form['benef-' + id].value } : {}) };
+        stock[id] = { choix: form['choix-' + id].value, ...(form['garde-' + id] ? { garde_par: form['garde-' + id].value, benefice: form['benef-' + id].value } : {}), ...(form['partage-' + id] && form['partage-' + id].checked ? { partage: true } : {}) };
       }
       return agir('cloturer', { soiree_id: S.soireeId, stock }, 'Soirée clôturée').then(fermer).catch(err => { form.querySelector('#e-cloture').textContent = err.message; });
     },

@@ -1,6 +1,6 @@
 # Spec : app de compta des soirées commerce DAWNFALL
 
-**Version décrite : 1.3 (21/12/2026).** Ce fichier fait foi. Il est mis à jour dans la même PR que le code, à chaque version.
+**Version décrite : 1.4 (23/12/2026).** Ce fichier fait foi. Il est mis à jour dans la même PR que le code, à chaque version.
 Historique des versions : [CHANGELOG.md](CHANGELOG.md). Spec d'origine (1.0, archivée) : [Claude Doc](https://claude.ai/artifact/MC6mQiVS6TEogU5kDaCGUw).
 
 ## 1. Objectif
@@ -53,13 +53,16 @@ Un lot = une marchandise dans une soirée. Si 15 membres achètent de l'Atlasium
 
 ### Règle par acheteur (depuis la 1.3)
 
-1. **Chaque acheteur garde ses unités et son argent** dans le lot : quantité achetée (ou ramenée) et prix payé. Le butin entre dans le stock de celui qui le saisit, à coût zéro.
+1. **Chaque acheteur garde ses unités et son argent** dans le lot : quantité achetée (ou ramenée) et prix payé. Le butin va dans un lot à part (« Elespo (butin) »), dans le stock de celui qui le saisit, à coût zéro (1.4).
 2. **Une vente ou une perte dit de quel stock elle vient** ("Stock de") : un acheteur du lot, ou "Commun", qui prend dans le stock de chacun au prorata de ce qui lui reste. Le champ est pré-rempli avec le vendeur s'il a du stock. On ne peut pas sortir plus que ce qui reste dans le stock choisi. Une vente sur deux stocks = deux saisies.
 3. **Le coût des unités vendues rembourse leur propriétaire**, à son coût moyen à lui. Le reste de la vente est le bénéfice.
-4. **Qui profite d'une vente** : par défaut, les personnes cochées sur le lot. À la saisie, on peut décocher des personnes ("Ce bénéfice va à"). Le propriétaire du stock vendu garde toujours sa part.
-5. **Une perte reste à celui à qui appartenait le stock**, sauf si on coche "Partager cette perte" en la saisissant : son coût rembourse alors le propriétaire et se partage entre les personnes du lot, propriétaire compris.
+4. **Chaque vente garde son partage** (1.4) : qui touche, et combien de parts. Il se règle dans la fenêtre de vente ("Ce bénéfice va à", une case et un nombre de parts par personne) et il est enregistré avec la vente. Changer le lot, ajouter un joueur ou changer des parts plus tard ne touche pas les ventes déjà faites. Pour changer un partage, on corrige la vente. Le propriétaire du stock vendu garde toujours sa part (case cochée, non décochable).
+   - Pré-remplissage : le partage de la dernière vente du lot. Un joueur arrivé dans la soirée depuis cette vente est coché d'office, avec la mention « nouveau ». Première vente : les participants présents, une part chacun. Un participant retiré n'est plus proposé.
+   - Ventes saisies avant la 1.4 : `installer()` leur écrit le partage qui s'appliquait ce jour-là. Aucun chiffre ne bouge.
+5. **Une perte reste à celui à qui appartenait le stock**, sauf si on coche "Partager cette perte" en la saisissant : son coût rembourse alors le propriétaire et se partage entre les personnes choisies, avec leurs parts, comme une vente.
 6. **Un stock pas vendu n'est remboursé à personne** et ne compte pas dans le bénéfice : il reste à son acheteur.
-7. **Résultat** = ventes − coût des unités vendues − pertes partagées. Chaque lot montre le détail par acheteur (acheté, sorti, en soute, remboursé) et le bénéfice de chacun.
+7. **Résultat** = ventes − coût des unités vendues − pertes partagées. Chaque lot montre le détail par acheteur (acheté, sorti, en soute, remboursé) et la liste de ses ventes : quantité, vendeur, prix, qui est remboursé, qui touche combien (avec les parts).
+8. **D'où vient le solde** (1.4) : pour chaque membre, remboursé, part du bénéfice, encaissé, solde (= remboursé + part − encaissé). **Net en poche** = encaissé − achats payés + solde : ce qu'il garde une fois tous les virements faits. L'écart avec sa part est le coût de son stock pas encore vendu. Un solde négatif veut dire « je dois aux autres », pas « je perds ».
 
 Exemple (soirée du 21/12) : GhostHunter achète 46 SCU, Vapographe 66 SCU. GhostHunter vend ses 46 SCU depuis son stock : il est remboursé de son achat, et seul le bénéfice se partage. Les 66 SCU de Vapographe restent à Vapographe.
 
@@ -74,7 +77,9 @@ Exemple (soirée du 21/12) : GhostHunter achète 46 SCU, Vapographe 66 SCU. Ghos
 
 Exemple : A achète 100 SCU pour 100 000, B 50 SCU pour 60 000. C vend les 150 SCU pour 250 000. Résultat 90 000, soit 30 000 chacun. Soldes : A +130 000, B +90 000, C −220 000. Virements : C vire 130 000 à A et 90 000 à B.
 
-### Partage du résultat
+### Partage du résultat (lot commun, soirées d'avant la 1.3)
+
+Règle par acheteur : voir plus haut, le partage est sur chaque vente. Les pastilles et la "Règle de partage" du lot ne s'affichent plus pour ces lots (1.4).
 
 1. Le partage se fait par lot, entre les personnes cochées sur ce lot.
 2. À la création d'un lot, tous les participants présents sont cochés. Un participant arrivé plus tard est coché sur les nouveaux lots seulement. En l'ajoutant, on peut choisir de le cocher aussi sur les lots existants.
@@ -84,11 +89,11 @@ Exemple : A achète 100 SCU pour 100 000, B 50 SCU pour 60 000. C vend les 150 S
 
 ### Butin
 
-Une marchandise récupérée entre en stock à coût zéro. Personne n'est remboursé. Elle fait baisser le coût moyen du lot.
+Une marchandise récupérée entre en stock à coût zéro. Personne n'est remboursé. Règle par acheteur (1.4) : elle va dans un lot à part, séparé du stock acheté ; à la vente, l'app propose d'abord le lot acheté. Un butin ramené d'une soirée précédente retourne dans un lot butin. Lot commun : il fait baisser le coût moyen du lot.
 
 ### Clôture et stock invendu
 
-**Règle par acheteur.** À la clôture, l'app note ce que chacun garde ("Vapographe garde 66 SCU"). Pour chaque lot, on choisit : "Chacun garde son stock" (par défaut) ou "Compter le stock comme perdu" (la perte reste à chacun). Le stock gardé apparaît dans le bloc "Stock reporté" des soirées ouvertes, une ligne par propriétaire, avec :
+**Règle par acheteur.** À la clôture, l'app note ce que chacun garde ("Vapographe garde 66 SCU"). Pour chaque lot, on choisit : "Chacun garde son stock" (par défaut) ou "Compter le stock comme perdu". Une perte reste à chacun, sauf "Partager cette perte entre les présents" (1.4 : une part chacun). Le stock gardé apparaît dans le bloc "Stock reporté" des soirées ouvertes, une ligne par propriétaire, avec :
 1. **Ramener** : le propriétaire (ou un Trésorier, un Admin, un participant) choisit la quantité. Elle entre dans la soirée comme un achat du propriétaire, au coût unitaire d'origine. Le reste attend. On peut ramener plusieurs fois. Le bénéfice de sa vente va aux personnes de la soirée où il est vendu.
 2. **Retirer** : le propriétaire (ou un Trésorier, un Admin) sort le stock de la liste s'il l'a vendu ou gardé hors soirée. Aucun solde ne change.
 Les deux restent visibles dans les saisies de la soirée d'origine ("Sortie de stock") et s'annulent depuis là (annuler un ramener annule aussi l'entrée dans l'autre soirée). Quand le propriétaire s'inscrit à une soirée, l'app lui propose de tout ramener.
@@ -116,8 +121,12 @@ L'app marche sur PC (deuxième écran en jeu) et sur téléphone. Sur téléphon
 
 1. **Connexion** : "Se connecter avec Discord". Au lancement, écran DAWNFALL (logo, "Compta", barre discrète) jusqu'à l'arrivée des données. Si l'appareil ne joint pas le serveur, l'app réessaie une fois toute seule, puis affiche "Ton appareil n'arrive pas à joindre le serveur de l'app" avec les pistes (autre réseau, VPN ou bloqueur, réglages iPhone, ouvrir hors de Discord) et "Réessayer".
 2. **Soirées** (accueil) : les soirées ouvertes, avec "Ouvrir une soirée". Un bandeau rappelle les virements que je dois encore.
-3. **Soirée** : retour aux soirées, Renommer, Clôturer (ou Rouvrir). Quatre grosses touches : Achat, Vente, Perte, Butin. Bénéfice de la soirée et ma part. Participants, avec "Ajouter un membre". Lots avec "Partagent le bénéfice :" et pastilles par personne (acheteurs verrouillés) ; règle par acheteur : "Détail par acheteur" dépliable. Stock reporté, une ligne par propriétaire avec Ramener et Retirer. Qui vire combien à qui, avec Réglé et "Pas réglé en fait". Saisies : filtre Toutes / Mes saisies, recherche, Corriger, Annuler. Chaque encadré a un bandeau d'en-tête (filet orange, compteur à droite). Un clic sur le bandeau (ou sur sa flèche, au clavier) replie ou rouvre l'encadré ; replié, le compteur reste visible ; l'état est gardé sur l'appareil. Sur PC, Lots, Saisies et Stock reporté défilent à l'intérieur, titre collé en haut. Sur téléphone, les saisies s'arrêtent à 10, puis "Voir plus". À la clôture, "Même choix pour tous les lots".
-4. **Saisie** : marchandise (liste du catalogue, FR ou EN), quantité, prix en total ou par unité (bascule et unité écrite dans le champ), qui a payé ou encaissé, lieu facultatif. Pour une vente, choix du lot avec son stock. Règle par acheteur : "Stock de" (vente, perte), "Ce bénéfice va à" (vente), "Partager cette perte" (perte).
+3. **Soirée** : retour aux soirées, Renommer, Clôturer (ou Rouvrir). Quatre grosses touches : Achat, Vente, Perte, Butin. Bénéfice de la soirée et ma part. Participants, avec "Ajouter un membre". Lots : lot commun avec "Partagent le bénéfice :" et pastilles par personne (acheteurs verrouillés) ; règle par acheteur : "Détail par acheteur" et "Ventes de ce lot" dépliables, sans pastilles. À côté de ma part : mon net en poche. Sous les virements : "D'où viennent ces montants". Notes de la soirée : chacun ajoute une ligne, signée et datée (participants, Trésoriers, Admins). Stock reporté, une ligne par propriétaire avec Ramener et Retirer. Qui vire combien à qui, avec Réglé et "Pas réglé en fait". Saisies : filtre Toutes / Mes saisies, recherche, Corriger, Annuler. Chaque encadré a un bandeau d'en-tête (filet orange, compteur à droite). Un clic sur le bandeau (ou sur sa flèche, au clavier) replie ou rouvre l'encadré ; replié, le compteur reste visible ; l'état est gardé sur l'appareil. Sur PC, Lots, Saisies et Stock reporté défilent à l'intérieur, titre collé en haut. Sur téléphone, les saisies s'arrêtent à 10, puis "Voir plus". À la clôture, "Même choix pour tous les lots".
+4. **Saisie** : marchandise (liste du catalogue, FR ou EN), quantité, prix en total ou par unité (bascule et unité écrite dans le champ), qui a payé ou encaissé, lieu facultatif. Pour une vente, choix du lot avec son stock. Règle par acheteur : "Stock de" (vente, perte ; caché s'il n'y a qu'un propriétaire), "Ce bénéfice va à" avec les parts (vente), "Partager cette perte" (perte).
+   - Achat : encadré en haut, "Déclare seulement ce qui est chargé en soute."
+   - Vente courte : lot, quantité, prix, puis une ligne "Encaissé par toi, ton stock, partagé à 4" avec Modifier, qui déplie le reste. "Tout vendre" remplit la quantité avec le stock choisi. Un aperçu dit qui est remboursé et qui touche combien.
+   - Prix suggéré : le dernier prix unitaire de la soirée pour cette marchandise et ce type (celui du même lieu d'abord), en mode "Par unité", marqué "suggéré". Il ne remplace jamais un prix tapé.
+   - Alerte prix : si le prix unitaire s'écarte de plus de 30 % de la médiane des 5 dernières saisies (même marchandise, même type, toutes soirées), l'app demande de vérifier ; on appuie encore pour enregistrer. Calcul dans la page, sans appel au serveur. Pas d'alerte sans historique.
 5. **Mon solde** : ce que je dois et ce qu'on me doit, toutes soirées confondues. Trésoriers et Admins voient tout le monde.
 6. **Historique** : soirées passées, badge "Reste à régler", bouton Purger (Admin).
 7. **Journal** : chaque action en phrase lisible, avec auteur et heure, groupée par jour.

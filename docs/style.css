@@ -218,6 +218,7 @@ td.heure { white-space: nowrap; color: var(--texte-2); }
 /* Téléphone : chaque ligne de tableau devient une carte */
 @media (max-width: 640px) {
   table.empile thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  table.empile thead tr, table.empile thead th { display: block; } /* titres cachés, toujours lus : plus larges que l’écran sinon */
   table.empile, table.empile tbody { display: block; }
   table.empile tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--bord); }
   table.empile td { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 3px 0; border: 0; text-align: right; }
@@ -440,3 +441,37 @@ button.occupe::after {
 fieldset.champ { border: 1px solid var(--bord); border-radius: var(--r); padding: 8px 12px 10px; margin-inline: 0; }
 fieldset.champ legend { padding: 0 6px; color: var(--texte-2); font-size: 14px; }
 fieldset.champ .puces { gap: 4px 16px; }
+
+/* ---- 1.4 ---- */
+/* Rappel « en soute » : en haut de la fenêtre Achat, impossible à rater. */
+.rappel-soute { display: flex; gap: 10px; align-items: center; margin: 0 0 16px; padding: 10px 12px;
+  border: 1px solid var(--orange); border-left-width: 4px; border-radius: var(--r); background: rgba(232, 93, 26, 0.12);
+  color: var(--texte); font-weight: 600; font-size: 15px; }
+.rappel-soute span { color: var(--orange-clair); font-size: 14px; }
+.petit { min-height: 32px; padding: 4px 10px; font-size: 13px; }
+/* Aperçu d'une vente : qui est remboursé, qui touche combien. */
+.apercu { margin: -4px 0 14px; padding: 8px 12px; border-left: 2px solid var(--bord); color: var(--texte-2); font-size: 14px; }
+.apercu:empty { display: none; }
+/* Fenêtre de vente courte : le reste tient sur une ligne. */
+.plus-options { margin: 0 0 14px; border: 1px solid var(--bord); border-radius: var(--r); }
+.plus-options > summary { display: flex; justify-content: space-between; gap: 12px; align-items: center; min-height: 44px; padding: 8px 12px; cursor: pointer; list-style: none; color: var(--texte); font-size: 14px; }
+.plus-options > summary::-webkit-details-marker { display: none; }
+.plus-options .modifier { color: var(--orange-clair); font-weight: 600; white-space: nowrap; }
+.plus-options[open] > summary { border-bottom: 1px solid var(--bord); }
+.plus-options[open] .modifier { visibility: hidden; }
+.plus-options > :not(summary) { margin-left: 12px; margin-right: 12px; }
+.plus-options > :not(summary):first-of-type { margin-top: 12px; }
+/* Partage d'une vente : une ligne par personne, case et parts alignées. */
+.partage { border: 0; padding: 0; margin-bottom: 14px; }
+.partage legend { font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+.ligne-part { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 40px; border-bottom: 1px solid var(--bord); }
+.ligne-part .case { flex: 1; align-items: center; }
+.ligne-part .case input { margin-top: 0; }
+.parts { display: flex; align-items: center; gap: 6px; color: var(--texte-2); font-size: 13px; }
+.parts input { width: 64px; min-height: 36px; text-align: right; }
+.nouveau { padding: 1px 6px; border-radius: 999px; background: var(--orange); color: #14100D; font-size: 11px; font-weight: 700; }
+/* Notes partagées. */
+.note-form { display: grid; gap: 8px; margin-bottom: 12px; }
+.note-form textarea { width: 100%; resize: vertical; min-height: 56px; }
+.note-form button { justify-self: end; }
+.notes .corps, .ventes-lot .corps { display: grid; gap: 2px; }
