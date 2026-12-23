@@ -26,7 +26,7 @@ Rangé le 21/12 : les points 1 à 48 et 50 à 56 sont livrés (1.1, 1.2, 1.3 : s
 60. **Prix unitaire suggéré** (idée d'Alex, 23/12). Si une marchandise a déjà un prix unitaire saisi dans la soirée, l'app le propose pour chaque nouvel achat ou vente de cette marchandise. Précisions proposées par Claude, à valider : prix d'achat et prix de vente gardés séparés ; prix du même lieu en priorité ; champ mis en mode « Par unité » ; valeur modifiable et marquée « suggéré ».
 
 61. **Tableau des capacités de transport** (demandé par Alex le 23/12). Un tableau des SCU transportables par les principaux vaisseaux de transport. Les capacités changent avec les patchs : les prendre dans une source à jour au moment du développement (pas de mémoire), et afficher la version du jeu et la date du relevé. Idéalement dans le Sheet DATA BASE de la corpo, comme le catalogue, pour pouvoir le mettre à jour sans toucher au code.
-62. **Notes ou chat partagé** (demandé par Alex le 23/12). Choix ouvert : chat en direct, ou notes partagées par soirée (proposition de Claude : plus simple, garde la trace avec la soirée, et Discord sert déjà de chat). À trancher par Alex avant de coder.
+62. **Notes partagées par soirée** (demandé par Alex le 23/12, tranché le 23/12 : notes, pas de chat). Chaque soirée a une zone de notes. Chacun ajoute une ligne, affichée avec son pseudo et l'heure.
 
 ## Fait
 
