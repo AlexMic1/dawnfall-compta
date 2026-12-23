@@ -18,6 +18,7 @@ Rangé le 21/12 : les points 1 à 48 et 50 à 56 sont livrés (1.1, 1.2, 1.3 : s
 
 57. **Bénéficiaires figés à chaque vente** (signalé par Alex le 22/12). Cas : 100 SCU achetés, vendus avec 3 bénéficiaires. Rachat de 100, un 4e joueur rejoint le lot. Toutes les ventes du lot passent alors à 4, y compris la première. Cause : quand toutes les cases de « Ce bénéfice va à » sont cochées, la page envoie une liste vide, et le calcul prend alors les concernés *actuels* du lot. Les parts sont aussi lues sur le lot au moment du calcul. Une perte partagée a le même défaut.
     Proposition (à valider) : pas de sous-lot créé par la vente. Chaque vente et chaque perte partagée enregistre toujours sa liste de bénéficiaires avec leurs parts, telle qu'elle est à la saisie. Les pastilles du lot ne servent plus qu'à pré-cocher les ventes suivantes. Chaque vente affiche ses bénéficiaires dans le détail du lot. Ventes déjà saisies avec une liste vide : on les fige avec la liste du moment de la mise à jour (aucun chiffre ne bouge ce jour-là).
+    Validé par Alex le 23/12 (piste sans sous-lot), avec un ajout : le détail du lot liste les ventes déjà faites. Pour chaque vente : date, quantité, prix, vendeur, « Stock de », et la répartition du bénéfice (qui touche combien, avec ses parts).
 
 ## Fait
 
