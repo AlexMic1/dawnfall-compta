@@ -28,6 +28,8 @@ Rangé le 21/12 : les points 1 à 48 et 50 à 56 sont livrés (1.1, 1.2, 1.3 : s
 61. **Tableau des capacités de transport** (demandé par Alex le 23/12, **plus tard, dans une autre version** : pas dans la prochaine). Un tableau des SCU transportables par les principaux vaisseaux de transport. Les capacités changent avec les patchs : les prendre dans une source à jour au moment du développement (pas de mémoire), et afficher la version du jeu et la date du relevé. Idéalement dans le Sheet DATA BASE de la corpo, comme le catalogue, pour pouvoir le mettre à jour sans toucher au code.
 62. **Notes partagées par soirée** (demandé par Alex le 23/12, tranché le 23/12 : notes, pas de chat). Chaque soirée a une zone de notes. Chacun ajoute une ligne, affichée avec son pseudo et l'heure.
 
+63. **« Net en poche » à côté du solde** (validé par Alex le 23/12). Un solde négatif se lit comme une perte, alors qu'il veut dire « je dois de l'argent aux autres ». Afficher pour chaque membre, à côté de son solde de soirée : Net en poche = ventes encaissées − achats payés − virements à verser (réglés et restants) + virements à recevoir (réglés et restants). Une ligne explique l'écart avec la part de bénéfice : c'est le coût du stock pas encore vendu.
+
 ## Fait
 
 ### Détail des points 46 à 48 et 51 à 56 (livrés dans la 1.3, 21/12)
