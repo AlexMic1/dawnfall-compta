@@ -25,6 +25,9 @@ Rangé le 21/12 : les points 1 à 48 et 50 à 56 sont livrés (1.1, 1.2, 1.3 : s
 59. **Butin dans un lot à part** (validé par Alex le 23/12). Aujourd'hui, un achat et un butin de la même marchandise dans la même soirée finissent dans le même lot : le butin à 0 aUEC fait baisser le coût moyen, ce qui ralentit le remboursement de l'acheteur et peut partager le butin avec la mauvaise équipe. Faire : la touche Butin crée son propre lot (« Butin Elespo »), séparé du lot acheté. À la vente, l'app propose par défaut le lot acheté, pas le butin.
 60. **Prix unitaire suggéré** (idée d'Alex, 23/12). Si une marchandise a déjà un prix unitaire saisi dans la soirée, l'app le propose pour chaque nouvel achat ou vente de cette marchandise. Précisions proposées par Claude, à valider : prix d'achat et prix de vente gardés séparés ; prix du même lieu en priorité ; champ mis en mode « Par unité » ; valeur modifiable et marquée « suggéré ».
 
+61. **Tableau des capacités de transport** (demandé par Alex le 23/12). Un tableau des SCU transportables par les principaux vaisseaux de transport. Les capacités changent avec les patchs : les prendre dans une source à jour au moment du développement (pas de mémoire), et afficher la version du jeu et la date du relevé. Idéalement dans le Sheet DATA BASE de la corpo, comme le catalogue, pour pouvoir le mettre à jour sans toucher au code.
+62. **Notes ou chat partagé** (demandé par Alex le 23/12). Choix ouvert : chat en direct, ou notes partagées par soirée (proposition de Claude : plus simple, garde la trace avec la soirée, et Discord sert déjà de chat). À trancher par Alex avant de coder.
+
 ## Fait
 
 ### Détail des points 46 à 48 et 51 à 56 (livrés dans la 1.3, 21/12)
