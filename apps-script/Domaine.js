@@ -2,9 +2,9 @@
 // base = { Membres: [...], Marchandises: [...], ... } : une liste d'objets par onglet du Sheet.
 // Aucune dépendance à Google : testable sous Node.
 
-/* global calculerSoiree, virementsMinimaux, cumulerSoldes */
+/* global calculerSoiree, virementsMinimaux, cumulerSoldes, lireBeneficiaires, ecrireBeneficiaires */
 if (typeof module !== 'undefined') {
-  ({ calculerSoiree, virementsMinimaux, cumulerSoldes } = require('./Calcul.js')); // eslint-disable-line no-global-assign
+  ({ calculerSoiree, virementsMinimaux, cumulerSoldes, lireBeneficiaires, ecrireBeneficiaires } = require('./Calcul.js')); // eslint-disable-line no-global-assign
 }
 
 const RANG = { Membre: 1, Tresorier: 2, Admin: 3 };
@@ -20,7 +20,7 @@ const exiger = (condition, message) => { if (!condition) throw new Refus(message
 function traiter(base, ctx, action, d) {
   const moi = ctx.moi;
   const modifies = new Set();
-  const ajouter = (onglet, ligne) => { base[onglet].push(ligne); modifies.add(onglet); return ligne; };
+  const ajouter = (onglet, ligne) => { (base[onglet] = base[onglet] || []).push(ligne); modifies.add(onglet); return ligne; };
   const journal = (act, cible, detail) => ajouter('Journal', { horodatage: ctx.maintenant, membre_id: moi.id, action: act, cible, detail: detail ? JSON.stringify(detail) : '' });
   const marquer = (onglet) => modifies.add(onglet);
 
@@ -158,20 +158,22 @@ function traiter(base, ctx, action, d) {
       } else {
         exiger(d.type === 'achat' || d.type === 'butin', 'Choisis le lot.');
         exiger(base.Marchandises.some(m => m.id === d.marchandise_id), 'Marchandise introuvable.');
-        lot = base.Lots.find(l => l.soiree_id === s.id && l.marchandise_id === d.marchandise_id && !l.lot_origine_id && l.etat === 'ouvert')
-          || creerLot(s.id, d.marchandise_id, '');
+        // Règle par acheteur : un butin va dans son propre lot, séparé du stock acheté (1.4).
+        const butin = s.calcul === 'acheteur' && d.type === 'butin';
+        lot = base.Lots.find(l => l.soiree_id === s.id && l.marchandise_id === d.marchandise_id && !l.lot_origine_id && l.etat === 'ouvert' && (s.calcul !== 'acheteur' || (l.butin === 'oui') === butin))
+          || creerLot(s.id, d.marchandise_id, '', null, butin);
       }
       // Règle par acheteur : de quel stock sort la vente ou la perte, à qui va le bénéfice, perte partagée ou non.
       const parAcheteur = s.calcul === 'acheteur';
       const sortie = d.type === 'vente' || d.type === 'perte';
       const stockDe = parAcheteur && sortie && d.stock_de ? membre(d.stock_de).id : '';
-      const choisis = parAcheteur && d.type === 'vente' ? [...new Set((Array.isArray(d.beneficiaires) ? d.beneficiaires : String(d.beneficiaires || '').split(',')).map(texte).filter(Boolean))] : [];
-      choisis.forEach(membre);
+      const partage = parAcheteur && d.type === 'perte' && !!d.partage;
+      const beneficiaires = parAcheteur && (d.type === 'vente' || partage) ? partageFige(lot, d.beneficiaires) : '';
       const m = ajouter('Mouvements', {
         id: ctx.nouvelId('V'), client_id: d.client_id, version_de: d.version_de || '', soiree_id: s.id, lot_id: lot.id,
         type: d.type, quantite: String(quantite), montant_total: String(montant), membre_id: auteur,
         lieu: texte(d.lieu), cause: texte(d.cause), etat: 'actif', saisi_par: moi.id, saisi_le: ctx.maintenant,
-        stock_de: stockDe, beneficiaires: choisis.join(','), partage: parAcheteur && d.type === 'perte' && d.partage ? 'oui' : '',
+        stock_de: stockDe, beneficiaires, partage: partage ? 'oui' : '',
       });
       if (d.type === 'achat') {
         // Un acheteur est toujours concerné par le lot où il achète.
@@ -265,11 +267,14 @@ function traiter(base, ctx, action, d) {
         if (s.calcul === 'acheteur') {
           // Chacun garde son stock. « Perdu » : la perte reste à chaque propriétaire.
           if ((choix[lot.id] || {}).choix === 'perte') {
+            // Perte partagée entre les participants présents (1.4), sinon elle reste à chaque propriétaire.
+            const partagee = !!choix[lot.id].partage;
+            const benef = partagee ? ecrireBeneficiaires(presents(s.id).map(p => ({ id: p.membre_id, parts: 1 }))) : '';
             for (const [mid, r] of Object.entries(calc.lots[lot.id].stock_par_membre)) {
               ajouter('Mouvements', {
                 id: ctx.nouvelId('V'), client_id: ctx.nouvelId('C'), version_de: '', soiree_id: s.id, lot_id: lot.id, type: 'perte',
                 quantite: String(r.quantite), montant_total: '0', membre_id: mid, lieu: '', cause: 'Stock invendu à la clôture',
-                etat: 'actif', saisi_par: moi.id, saisi_le: ctx.maintenant, stock_de: mid, beneficiaires: '', partage: '',
+                etat: 'actif', saisi_par: moi.id, saisi_le: ctx.maintenant, stock_de: mid, beneficiaires: benef, partage: partagee ? 'oui' : '',
               });
             }
             lot.etat = 'termine';
@@ -383,8 +388,9 @@ function traiter(base, ctx, action, d) {
       const s = soiree(d.soiree_id); ouverte(s);
       exiger(d.membre_id === moi.id || rang >= 2 || estParticipant(s.id, moi.id), 'Réservé au propriétaire du stock et aux participants de la soirée.');
       const cout = reste.cout * q / reste.quantite;
-      const lot = base.Lots.find(l => l.soiree_id === s.id && l.marchandise_id === origine.marchandise_id && !l.lot_origine_id && l.etat === 'ouvert')
-        || creerLot(s.id, origine.marchandise_id, '');
+      const butin = origine.butin === 'oui';
+      const lot = base.Lots.find(l => l.soiree_id === s.id && l.marchandise_id === origine.marchandise_id && !l.lot_origine_id && l.etat === 'ouvert' && (l.butin === 'oui') === butin)
+        || creerLot(s.id, origine.marchandise_id, '', null, butin);
       const r = ajouter('Mouvements', {
         id: ctx.nouvelId('V'), client_id: ctx.nouvelId('C'), version_de: '', soiree_id: s.id, lot_id: lot.id, type: 'report',
         quantite: String(q), montant_total: String(Math.round(cout * 100) / 100), membre_id: d.membre_id, lieu: '', cause: `Stock ramené de « ${soiree(origine.soiree_id).nom} »`,
@@ -405,6 +411,16 @@ function traiter(base, ctx, action, d) {
       sortir(origine, q, 'Retiré du stock (vendu ou gardé hors soirée)', '');
       journal('retirer_stock', origine.id, { membre_id: d.membre_id, quantite: q });
       return {};
+    },
+
+    // Notes partagées d'une soirée (1.4) : chacun ajoute une ligne, signée et datée.
+    ajouterNote() {
+      const s = soiree(d.soiree_id); participantOuGestion(s);
+      const t = String(d.texte === undefined || d.texte === null ? '' : d.texte).trim().slice(0, 500);
+      exiger(t, 'Écris une note.');
+      const n = ajouter('Notes', { id: ctx.nouvelId('N'), soiree_id: s.id, membre_id: moi.id, texte: t, le: ctx.maintenant });
+      journal('note', s.id, { note: n.id });
+      return { note_id: n.id };
     },
 
     marquerRegle() {
@@ -474,14 +490,32 @@ function traiter(base, ctx, action, d) {
     return base.Marchandises.find(m => normaliser(m.nom) === n || String(m.alias || '').split(',').some(a => a.trim() && normaliser(a) === n));
   }
 
-  function creerLot(sid, marchandiseId, origineId, concernesDuLot) {
-    const lot = ajouter('Lots', { id: ctx.nouvelId('L'), soiree_id: sid, marchandise_id: marchandiseId, lot_origine_id: origineId || '', regle_benefice: '', regle_pertes: 'partage', etat: 'ouvert', garde_par: '', cree_par: moi.id, cree_le: ctx.maintenant });
+  function creerLot(sid, marchandiseId, origineId, concernesDuLot, butin) {
+    const lot = ajouter('Lots', { id: ctx.nouvelId('L'), soiree_id: sid, marchandise_id: marchandiseId, lot_origine_id: origineId || '', regle_benefice: '', regle_pertes: 'partage', etat: 'ouvert', garde_par: '', cree_par: moi.id, cree_le: ctx.maintenant, butin: butin ? 'oui' : '' });
     // Bénéfice aux participants de la soirée d'achat : on recopie la liste du lot d'origine.
     const source = concernesDuLot
       ? base.Concernes.filter(c => c.lot_id === concernesDuLot).map(c => ({ membre_id: c.membre_id, actif: c.actif, parts: c.parts }))
       : presents(sid).map(p => ({ membre_id: p.membre_id, actif: 'oui', parts: '1' }));
     for (const c of source) ajouter('Concernes', { lot_id: lot.id, ...c, modifie_par: moi.id, modifie_le: ctx.maintenant });
     return lot;
+  }
+
+  // Partage d'une vente ou d'une perte partagée, figé à la saisie : "id:parts,...".
+  // La page envoie [{ membre_id, parts }] (ou "id:parts,..."). Sans liste, les concernés actifs du lot, avec leurs parts.
+  function partageFige(lot, demande) {
+    const lus = Array.isArray(demande)
+      ? demande.map(x => typeof x === 'string' ? lireBeneficiaires(x)[0] : { id: texte(x.membre_id), parts: x.parts === undefined || x.parts === '' ? null : Number(x.parts) }).filter(Boolean)
+      : lireBeneficiaires(demande);
+    const vus = new Set();
+    const liste = [];
+    for (const b of lus) {
+      if (!b.id || vus.has(b.id)) continue;
+      membre(b.id); vus.add(b.id);
+      const p = b.parts === null ? partsConcerne(base, lot.id, b.id) : b.parts;
+      exiger(isFinite(p) && p >= 0 && p <= 100, 'Nombre de parts invalide.');
+      if (p > 0) liste.push({ id: b.id, parts: p });
+    }
+    return ecrireBeneficiaires(liste.length ? liste : partageDuLot(base, lot.id));
   }
 
   // Stock reporté d'un propriétaire dans un lot (règle par acheteur), et quantité demandée (tout par défaut).
@@ -514,6 +548,35 @@ function traiter(base, ctx, action, d) {
   // Aucune action ne doit laisser une soirée incalculable (stock négatif, lot sans personne concernée).
   for (const s of base.Soirees) verifierStock(s.id);
   return { resultat, modifies: [...modifies] };
+}
+
+// Parts d'un membre dans un lot, comme le moteur de calcul les lit (1 par défaut).
+function partsConcerne(base, lotId, mid) {
+  const c = base.Concernes.find(x => x.lot_id === lotId && x.membre_id === mid);
+  return c && Number(c.parts) > 0 ? Number(c.parts) : 1;
+}
+// Concernés actifs d'un lot, avec leurs parts : le partage par défaut d'avant la 1.4.
+function partageDuLot(base, lotId) {
+  return base.Concernes.filter(c => c.lot_id === lotId && c.actif === 'oui' && Number(c.parts) > 0).map(c => ({ id: c.membre_id, parts: Number(c.parts) }));
+}
+
+// Migration 1.4 (lancée par installer) : chaque vente et perte partagée de la règle par acheteur
+// reçoit sa liste figée, telle que le calcul la lit aujourd'hui. Aucun solde ne bouge.
+function figerPartages(base) {
+  let n = 0;
+  const parAcheteur = new Set(base.Soirees.filter(s => s.calcul === 'acheteur').map(s => s.id));
+  for (const m of base.Mouvements) {
+    if (!parAcheteur.has(m.soiree_id) || m.etat !== 'actif') continue;
+    if (!(m.type === 'vente' || (m.type === 'perte' && m.partage === 'oui'))) continue;
+    const lot = base.Lots.find(l => l.id === m.lot_id);
+    if (!lot || lot.lot_origine_id) continue;
+    const lus = lireBeneficiaires(m.beneficiaires);
+    if (lus.length && lus.every(b => b.parts !== null)) continue;
+    const liste = (lus.length ? lus.map(b => ({ id: b.id, parts: partsConcerne(base, lot.id, b.id) })) : partageDuLot(base, lot.id));
+    m.beneficiaires = ecrireBeneficiaires(liste);
+    n++;
+  }
+  return n;
 }
 
 // Prépare l'entrée du moteur de calcul pour une soirée.
@@ -554,6 +617,7 @@ function vue(base, moi) {
     lots: base.Lots,
     concernes: base.Concernes,
     mouvements: base.Mouvements,
+    notes: base.Notes || [],
     soldes: rang >= 2 ? cumul : { [moi.id]: cumul[moi.id] || 0 },
     journal: rang >= 2 ? base.Journal.slice(-500) : base.Journal.filter(j => j.membre_id === moi.id).slice(-100),
   };
@@ -572,4 +636,4 @@ function neutraliser(v) {
 }
 const normaliser = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
 
-if (typeof module !== 'undefined') module.exports = { traiter, vue, vueSoiree, texte, neutraliser, Refus };
+if (typeof module !== 'undefined') module.exports = { traiter, vue, vueSoiree, texte, neutraliser, Refus, figerPartages };

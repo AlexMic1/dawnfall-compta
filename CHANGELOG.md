@@ -5,6 +5,25 @@ La spec à jour est dans [SPEC.md](SPEC.md).
 
 Numérotation : 1.0, 1.1, 1.2… tant que l'app garde la même échelle et le même périmètre. On passe à 2.0 quand on change d'échelle ou qu'on ajoute des fonctionnalités d'un autre type.
 
+## 1.4 (23/12/2026)
+
+Mise à jour du script nécessaire : coller les 3 fichiers (Calcul, Domaine, Code), lancer `installer()`, puis nouvelle version du déploiement (voir DEPLOIEMENT.md). `installer()` crée l'onglet Notes, la colonne `butin` (Lots), et écrit sur chaque vente déjà saisie (règle par acheteur) le partage qui s'appliquait : aucun solde ne change. Vérifié le 23/12 sur « 22 12 » et « 2212part 2 » : soldes identiques à l'aUEC près.
+
+**Calculs**, règle par acheteur seulement. Les soirées de l'ancienne règle ne changent pas.
+1. Chaque vente et chaque perte partagée garde son partage : qui touche, et combien de parts (point 57). Un joueur qui arrive, ou des parts changées, ne touchent plus les ventes faites.
+2. Le butin va dans un lot à part ; la vente propose d'abord le stock acheté (point 59).
+3. Clôture : un stock compté perdu peut se partager entre les présents.
+
+**Page**
+- Vente : partage avec les parts, pré-rempli depuis la dernière vente, « nouveau » pour un arrivant ; aperçu ; « Tout vendre » ; fenêtre courte avec « Modifier » ; « Stock de » caché s'il n'y a qu'un propriétaire (points 57, 66 à 69).
+- Lot : liste des ventes et de qui a touché quoi ; plus de pastilles ni de « Règle de partage » (points 57, 58).
+- « D'où viennent ces montants » sous les virements, et « Net en poche » à côté de ma part (points 58, 63).
+- Prix suggéré et alerte sur un prix inhabituel (points 60, 65).
+- Rappel « chargé en soute » en haut de l'achat (point 64).
+- Notes partagées de la soirée (point 62).
+
+Choix de Claude, pas encore validés par Alex, réversibles : anciennes soirées inchangées ; l'acheteur garde toujours sa part (case non décochable) ; retrait d'un participant : ne touche que les ventes suivantes ; perte de clôture partagée à une part chacun ; seuils de l'alerte prix (5 saisies, 30 %).
+
 ## 1.3 (21/12/2026)
 
 Mise à jour du script nécessaire : coller les 3 fichiers (Calcul, Domaine, Code), lancer `installer()`, puis nouvelle version du déploiement (voir DEPLOIEMENT.md). La page seule marche avec l'ancien script, mais sans la nouvelle règle ni la réactivité.

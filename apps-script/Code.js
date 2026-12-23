@@ -2,18 +2,19 @@
 // Propriétés du script à renseigner (Paramètres du projet > Propriétés du script) :
 //   DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, DISCORD_GUILD_ID, REDIRECT_URI
 
-/* global traiter, vue, neutraliser, Refus, CacheService */
+/* global traiter, vue, neutraliser, Refus, CacheService, figerPartages */
 
 const SCHEMA = {
   Membres: ['id', 'discord_id', 'pseudo', 'statut', 'etat_acces', 'fondateur', 'demande_le', 'valide_par', 'valide_le'],
   Marchandises: ['id', 'nom', 'unite', 'cree_par', 'cree_le', 'alias'],
   Soirees: ['id', 'nom', 'ouverte_par', 'ouverte_le', 'etat', 'cloturee_par', 'cloturee_le', 'calcul'],
   Participants: ['soiree_id', 'membre_id', 'etat', 'redistribuer_part', 'ajoute_le', 'retire_par', 'retire_le'],
-  Lots: ['id', 'soiree_id', 'marchandise_id', 'lot_origine_id', 'regle_benefice', 'regle_pertes', 'etat', 'garde_par', 'cree_par', 'cree_le'],
+  Lots: ['id', 'soiree_id', 'marchandise_id', 'lot_origine_id', 'regle_benefice', 'regle_pertes', 'etat', 'garde_par', 'cree_par', 'cree_le', 'butin'],
   Concernes: ['lot_id', 'membre_id', 'actif', 'parts', 'modifie_par', 'modifie_le'],
   Mouvements: ['id', 'client_id', 'version_de', 'soiree_id', 'lot_id', 'type', 'quantite', 'montant_total', 'membre_id', 'lieu', 'cause', 'etat', 'saisi_par', 'saisi_le', 'stock_de', 'beneficiaires', 'partage'],
   Virements: ['id', 'soiree_id', 'de_membre', 'a_membre', 'montant', 'type', 'origine_mouvement_id', 'etat', 'regle_par', 'regle_le'],
   Journal: ['horodatage', 'membre_id', 'action', 'cible', 'detail'],
+  Notes: ['id', 'soiree_id', 'membre_id', 'texte', 'le'],
 };
 const DUREE_SESSION_MS = 7 * 24 * 3600 * 1000;
 
@@ -39,8 +40,11 @@ function installer() {
     f.setFrozenRows(1);
     f.getRange(1, 1, f.getMaxRows(), f.getMaxColumns()).setNumberFormat('@');
   }
-  enregistrer(lireSheet(), Object.keys(SCHEMA), {}, true);
+  const base = lireSheet();
+  const figees = figerPartages(base); // 1.4 : chaque vente garde son partage. Aucun solde ne change.
+  enregistrer(base, Object.keys(SCHEMA), {}, true);
   nouvelleGeneration();
+  console.log(`Terminé. Ventes et pertes au partage figé : ${figees}.`);
 }
 
 function doPost(e) {
@@ -223,7 +227,7 @@ function lireSheet() {
   const base = { Entetes: {} };
   for (const [nom, colonnes] of Object.entries(SCHEMA)) {
     const f = ss.getSheetByName(nom);
-    const v = f.getLastRow() ? f.getDataRange().getValues() : [];
+    const v = f && f.getLastRow() ? f.getDataRange().getValues() : []; // onglet absent (avant installer) : vide
     // Lecture par nom de colonne : marche avant comme après une migration.
     const entete = (v[0] || []).map(String);
     base.Entetes[nom] = entete;
@@ -273,7 +277,7 @@ function enregistrer(base, modifies, tailles, toutReecrire, avant) {
   const onglets = tous ? Object.keys(SCHEMA).filter(o => o !== 'Journal' || modifies.includes('Journal') || toutReecrire) : modifies;
   for (const nom of onglets) {
     const colonnes = colonnesFeuille(nom);
-    const f = ss.getSheetByName(nom);
+    const f = ss.getSheetByName(nom) || ss.insertSheet(nom);
     if (nom === 'Journal' && !toutReecrire) {
       const lignes = lignesDeBase(nom, base.Journal.slice(tailles.Journal));
       if (lignes.length) f.getRange(2 + tailles.Journal, 1, lignes.length, colonnes.length).setValues(lignes);

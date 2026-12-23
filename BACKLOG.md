@@ -2,7 +2,7 @@
 
 Modifs demandées par Alex, à faire par lot. Les plus récentes en bas.
 
-Rangé le 21/12 : les points 1 à 48 et 50 à 56 sont livrés (1.1, 1.2, 1.3 : section Fait). Ouvert = ce qui reste.
+Rangé le 23/12 : les points 1 à 48, 50 à 60 et 62 à 69 sont livrés (1.1 à 1.4 : section Fait). Ouvert = ce qui reste.
 
 ## Ouvert
 
@@ -16,6 +16,12 @@ Rangé le 21/12 : les points 1 à 48 et 50 à 56 sont livrés (1.1, 1.2, 1.3 : s
       - **Supabase** : gratuit (500 Mo), mais projet mis en pause après 1 semaine sans activité. Pro = 25 $/mois sans pause.
     - **Condition si on choisit Supabase gratuit** : un déclencheur Apps Script (compte dawnfallcorp) fait une vraie lecture sur la base **chaque jour** à heure fixe. Pas tous les 20 jours ni au hasard : la pause tombe après 7 jours. Supabase précise que ce n'est pas garanti : prévoir de réveiller le projet à la main si besoin.
 
+61. **Tableau des capacités de transport** (demandé par Alex le 23/12, **plus tard, dans une autre version** : pas dans la prochaine). Un tableau des SCU transportables par les principaux vaisseaux de transport. Les capacités changent avec les patchs : les prendre dans une source à jour au moment du développement (pas de mémoire), et afficher la version du jeu et la date du relevé. Idéalement dans le Sheet DATA BASE de la corpo, comme le catalogue, pour pouvoir le mettre à jour sans toucher au code.
+
+## Fait
+
+### Détail des points 57 à 60 et 62 à 69 (livrés dans la 1.4, 23/12)
+
 57. **Bénéficiaires figés à chaque vente** (signalé par Alex le 22/12). Cas : 100 SCU achetés, vendus avec 3 bénéficiaires. Rachat de 100, un 4e joueur rejoint le lot. Toutes les ventes du lot passent alors à 4, y compris la première. Cause : quand toutes les cases de « Ce bénéfice va à » sont cochées, la page envoie une liste vide, et le calcul prend alors les concernés *actuels* du lot. Les parts sont aussi lues sur le lot au moment du calcul. Une perte partagée a le même défaut.
     Proposition (à valider) : pas de sous-lot créé par la vente. Chaque vente et chaque perte partagée enregistre toujours sa liste de bénéficiaires avec leurs parts, telle qu'elle est à la saisie. Les pastilles du lot ne servent plus qu'à pré-cocher les ventes suivantes. Chaque vente affiche ses bénéficiaires dans le détail du lot. Ventes déjà saisies avec une liste vide : on les fige avec la liste du moment de la mise à jour (aucun chiffre ne bouge ce jour-là).
     Validé par Alex le 23/12 (piste sans sous-lot), avec un ajout : le détail du lot liste les ventes déjà faites. Pour chaque vente : date, quantité, prix, vendeur, « Stock de », et la répartition du bénéfice (qui touche combien, avec ses parts).
@@ -28,7 +34,6 @@ Rangé le 21/12 : les points 1 à 48 et 50 à 56 sont livrés (1.1, 1.2, 1.3 : s
 59. **Butin dans un lot à part** (validé par Alex le 23/12). Aujourd'hui, un achat et un butin de la même marchandise dans la même soirée finissent dans le même lot : le butin à 0 aUEC fait baisser le coût moyen, ce qui ralentit le remboursement de l'acheteur et peut partager le butin avec la mauvaise équipe. Faire : la touche Butin crée son propre lot (« Butin Elespo »), séparé du lot acheté. À la vente, l'app propose par défaut le lot acheté, pas le butin.
 60. **Prix unitaire suggéré** (idée d'Alex, 23/12). Si une marchandise a déjà un prix unitaire saisi dans la soirée, l'app le propose pour chaque nouvel achat ou vente de cette marchandise. Précisions proposées par Claude, à valider : prix d'achat et prix de vente gardés séparés ; prix du même lieu en priorité ; champ mis en mode « Par unité » ; valeur modifiable et marquée « suggéré ».
 
-61. **Tableau des capacités de transport** (demandé par Alex le 23/12, **plus tard, dans une autre version** : pas dans la prochaine). Un tableau des SCU transportables par les principaux vaisseaux de transport. Les capacités changent avec les patchs : les prendre dans une source à jour au moment du développement (pas de mémoire), et afficher la version du jeu et la date du relevé. Idéalement dans le Sheet DATA BASE de la corpo, comme le catalogue, pour pouvoir le mettre à jour sans toucher au code.
 62. **Notes partagées par soirée** (demandé par Alex le 23/12, tranché le 23/12 : notes, pas de chat). Chaque soirée a une zone de notes. Chacun ajoute une ligne, affichée avec son pseudo et l'heure.
 
 63. **« Net en poche » à côté du solde** (validé par Alex le 23/12). Un solde négatif se lit comme une perte, alors qu'il veut dire « je dois de l'argent aux autres ». Afficher pour chaque membre, à côté de son solde de soirée : Net en poche = ventes encaissées − achats payés − virements à verser (réglés et restants) + virements à recevoir (réglés et restants). Une ligne explique l'écart avec la part de bénéfice : c'est le coût du stock pas encore vendu.
@@ -41,7 +46,6 @@ Rangé le 21/12 : les points 1 à 48 et 50 à 56 sont livrés (1.1, 1.2, 1.3 : s
 68. **Fenêtre de vente plus courte** (validé par Alex le 23/12, à faire avec le 57). Lot, quantité et prix visibles. Le reste (vendeur, Stock de, partage) tient sur une ligne de résumé, par exemple « Encaissé par toi, ton stock, partagé à 4 », avec un bouton Modifier qui déplie les champs.
 69. **« Stock de » caché s'il n'y a qu'un propriétaire** (validé par Alex le 23/12). Le champ ne s'affiche que s'il y a un vrai choix.
 
-## Fait
 
 ### Détail des points 46 à 48 et 51 à 56 (livrés dans la 1.3, 21/12)
 
