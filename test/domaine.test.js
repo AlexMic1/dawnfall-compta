@@ -300,7 +300,7 @@ test('1.3 : une nouvelle soirée suit la règle par acheteur ; stock_de, bénéf
   jouer(base, 'C', 'saisir', { client_id: cid(), soiree_id: s, type: 'vente', lot_id, quantite: 10, montant_total: 50000, stock_de: 'B', beneficiaires: ['C', 'B'] });
   jouer(base, 'A', 'saisir', { client_id: cid(), soiree_id: s, type: 'perte', lot_id, quantite: 2, stock_de: 'A', partage: true });
   const [v, p] = base.Mouvements.slice(-2);
-  assert.deepEqual([v.stock_de, v.beneficiaires, p.stock_de, p.partage], ['B', 'C,B', 'A', 'oui']);
+  assert.deepEqual([v.stock_de, v.beneficiaires, p.stock_de, p.partage], ['B', 'C:1,B:1', 'A', 'oui']);
   // Vente : B remboursé 20 000, bénéfice 30 000 entre C et B. Perte de 2 000 partagée entre A, B, C.
   const soldes = vueSoiree(base, s).soldes;
   assert.equal(Object.values(soldes).reduce((a, b) => a + b, 0), 0);
@@ -369,4 +369,110 @@ test('1.3 : clôture « perdu », la perte reste à chaque propriétaire', () =>
   jouer(base, 'A', 'cloturer', { soiree_id: s, stock: { [lot_id]: { choix: 'perte' } } });
   assert.equal(base.Lots.find(l => l.id === lot_id).etat, 'termine');
   assert.deepEqual(vueSoiree(base, s).soldes, {});
+});
+
+// ---- 1.4 : partage figé sur chaque vente, butin à part, notes ----
+
+const { figerPartages } = require('../apps-script/Domaine.js');
+
+test('1.4 : un joueur arrivé après une vente ne change pas cette vente', () => {
+  const base = nouvelleBase();
+  const s = soireeExemple(base, 'acheteur');
+  const { lot_id } = achat(base, 'A', s, 100, 100000);
+  jouer(base, 'A', 'saisir', { client_id: cid(), soiree_id: s, type: 'vente', lot_id, quantite: 50, montant_total: 80000, stock_de: 'A' });
+  assert.equal(base.Mouvements.at(-1).beneficiaires, 'A:1,B:1,C:1');
+  const avant = vueSoiree(base, s).soldes;
+  jouer(base, 'T', 'participer', { soiree_id: s });
+  jouer(base, 'T', 'basculerConcerne', { lot_id, membre_id: 'T', actif: true });
+  jouer(base, 'A', 'regleLot', { lot_id, parts: { B: 3 } });
+  assert.deepEqual(vueSoiree(base, s).soldes, avant); // ni le nouveau, ni les parts du lot ne touchent la vente faite
+  // Vente suivante à 4, parts choisies dans la vente : B 2 parts.
+  jouer(base, 'A', 'saisir', { client_id: cid(), soiree_id: s, type: 'vente', lot_id, quantite: 50, montant_total: 70000, stock_de: 'A', beneficiaires: [{ membre_id: 'A', parts: 1 }, { membre_id: 'B', parts: 2 }, { membre_id: 'C', parts: 1 }, { membre_id: 'T', parts: 1 }] });
+  const apres = vueSoiree(base, s);
+  // Vente 1 : 30 000 / 3. Vente 2 : 20 000 / 5 parts.
+  assert.ok(Math.abs(apres.soldes.T - 4000) <= 1, String(apres.soldes.T));
+  assert.ok(Math.abs(apres.soldes.B - (10000 + 8000)) <= 1, String(apres.soldes.B));
+  const ventes = apres.lots[lot_id].ventes;
+  assert.equal(ventes.length, 2);
+  assert.deepEqual(ventes[1].parts, { A: 1, B: 2, C: 1, T: 1 });
+});
+
+test('1.4 : le propriétaire du stock vendu est toujours dans le partage', () => {
+  const base = nouvelleBase();
+  const s = soireeExemple(base, 'acheteur');
+  const { lot_id } = achat(base, 'A', s, 10, 10000);
+  jouer(base, 'B', 'saisir', { client_id: cid(), soiree_id: s, type: 'vente', lot_id, quantite: 10, montant_total: 16000, stock_de: 'A', beneficiaires: ['B'] });
+  assert.equal(base.Mouvements.at(-1).beneficiaires, 'B:1');
+  const soldes = vueSoiree(base, s).soldes; // le calcul ajoute A : 6 000 entre A et B
+  assert.ok(Math.abs(soldes.A - 13000) <= 1 && Math.abs(soldes.B + 13000) <= 1, JSON.stringify(soldes));
+});
+
+test('1.4 : la migration fige les partages sans changer un seul solde', () => {
+  const base = nouvelleBase();
+  const s = soireeExemple(base, 'acheteur');
+  const { lot_id } = achat(base, 'A', s, 100, 100000);
+  achat(base, 'B', s, 50, 60000);
+  jouer(base, 'A', 'regleLot', { lot_id, parts: { C: 0.5 } });
+  jouer(base, 'C', 'saisir', { client_id: cid(), soiree_id: s, type: 'vente', lot_id, quantite: 60, montant_total: 90000, stock_de: 'A' });
+  jouer(base, 'C', 'saisir', { client_id: cid(), soiree_id: s, type: 'vente', lot_id, quantite: 20, montant_total: 40000, stock_de: 'B', beneficiaires: ['B', 'C'] });
+  jouer(base, 'A', 'saisir', { client_id: cid(), soiree_id: s, type: 'perte', lot_id, quantite: 10, stock_de: 'A', partage: true });
+  // Comme avant la 1.4 : listes vides ou sans parts.
+  const ventes = base.Mouvements.filter(m => m.type !== 'achat');
+  ventes[0].beneficiaires = ''; ventes[1].beneficiaires = 'B,C'; ventes[2].beneficiaires = '';
+  const avant = vueSoiree(base, s).soldes;
+  assert.equal(figerPartages(base), 3);
+  assert.deepEqual(ventes.map(m => m.beneficiaires), ['A:1,B:1,C:0.5', 'B:1,C:0.5', 'A:1,B:1,C:0.5']);
+  assert.deepEqual(vueSoiree(base, s).soldes, avant);
+  assert.equal(figerPartages(base), 0); // relancer installer ne change rien
+});
+
+test('1.4 : l\'ancienne règle n\'est pas touchée par la migration', () => {
+  const base = nouvelleBase();
+  const s = soireeExemple(base);
+  const { lot_id } = achat(base, 'A', s, 10, 10000);
+  jouer(base, 'C', 'saisir', { client_id: cid(), soiree_id: s, type: 'vente', lot_id, quantite: 5, montant_total: 9000 });
+  assert.equal(figerPartages(base), 0);
+  assert.equal(base.Mouvements.at(-1).beneficiaires, '');
+});
+
+test('1.4 : un butin va dans son propre lot, et se ramène dans un lot butin', () => {
+  const base = nouvelleBase();
+  const s = soireeExemple(base, 'acheteur');
+  const { lot_id: achete } = achat(base, 'A', s, 100, 100000);
+  const { lot_id: butin } = jouer(base, 'B', 'saisir', { client_id: cid(), soiree_id: s, type: 'butin', marchandise_id: 'atl', quantite: 50 });
+  assert.notEqual(achete, butin);
+  assert.equal(base.Lots.find(l => l.id === butin).butin, 'oui');
+  const { lot_id: encore } = jouer(base, 'C', 'saisir', { client_id: cid(), soiree_id: s, type: 'butin', marchandise_id: 'atl', quantite: 5 });
+  assert.equal(encore, butin);
+  // Vente du butin : tout est bénéfice. L'achat de A n'est pas remboursé plus lentement.
+  jouer(base, 'A', 'saisir', { client_id: cid(), soiree_id: s, type: 'vente', lot_id: butin, quantite: 50, montant_total: 50000, stock_de: 'B' });
+  const c = vueSoiree(base, s).lots;
+  assert.equal(c[achete].cout_moyen, 1000);
+  assert.equal(c[butin].ventes[0].gain, 50000);
+  // L'ancienne règle garde un seul lot.
+  const s2 = soireeExemple(base);
+  const { lot_id: l1 } = achat(base, 'A', s2, 10, 10000);
+  const { lot_id: l2 } = jouer(base, 'B', 'saisir', { client_id: cid(), soiree_id: s2, type: 'butin', marchandise_id: 'atl', quantite: 5 });
+  assert.equal(l1, l2);
+});
+
+test('1.4 : clôture avec perte partagée entre les présents', () => {
+  const base = nouvelleBase();
+  const s = soireeExemple(base, 'acheteur');
+  const { lot_id } = achat(base, 'A', s, 30, 30000);
+  jouer(base, 'A', 'cloturer', { soiree_id: s, stock: { [lot_id]: { choix: 'perte', partage: true } } });
+  const p = base.Mouvements.at(-1);
+  assert.deepEqual([p.type, p.partage, p.beneficiaires], ['perte', 'oui', 'A:1,B:1,C:1']);
+  const soldes = vueSoiree(base, s).soldes; // A paie 30 000, la perte se partage : chacun -10 000
+  assert.ok(Math.abs(soldes.A - 20000) <= 1 && Math.abs(soldes.B + 10000) <= 1, JSON.stringify(soldes));
+});
+
+test('1.4 : notes partagées, seulement pour les participants ou la gestion', () => {
+  const base = nouvelleBase();
+  base.Notes = [];
+  const s = soireeExemple(base, 'acheteur');
+  jouer(base, 'B', 'ajouterNote', { soiree_id: s, texte: '  Prix Elespo à Area18 : 16 000  ' });
+  assert.deepEqual([base.Notes[0].membre_id, base.Notes[0].texte], ['B', 'Prix Elespo à Area18 : 16 000']);
+  assert.throws(() => jouer(base, 'B', 'ajouterNote', { soiree_id: s, texte: ' ' }), /Écris une note/);
+  assert.equal(vue(base, base.Membres.find(m => m.id === 'B')).notes.length, 1);
 });

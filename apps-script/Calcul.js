@@ -90,14 +90,25 @@ function calculerCommun(entree) {
 const arrondirTout = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Math.round(v)]));
 const SORTIES = ['vente', 'perte', 'transfert'];
 
+// Partage figé d'une vente ou d'une perte partagée (1.4) : "id:parts,id:parts". Sans ":", les parts du lot.
+function lireBeneficiaires(texte) {
+  return String(texte || '').split(',').map(x => x.trim()).filter(Boolean).map(x => {
+    const [id, p] = x.split(':');
+    return { id: id.trim(), parts: p === undefined || p.trim() === '' ? null : Number(p) };
+  });
+}
+const ecrireBeneficiaires = liste => liste.map(b => `${b.id}:${b.parts}`).join(',');
+
 /**
  * Règle des soirées ouvertes depuis la 1.3 : chaque acheteur garde son stock et son coût.
  * Un stock non vendu reste à son acheteur : personne ne lui doit rien tant qu'il n'est pas vendu.
  * Les saisies sont lues dans l'ordre. Une vente ou une perte dit de quel stock elle vient (stock_de,
  * vide = commun, au prorata de ce qui reste à chacun). Le coût des unités sorties rembourse leur
- * propriétaire. Le bénéfice d'une vente va à ses bénéficiaires (beneficiaires, sinon les concernés du
- * lot), le propriétaire du stock vendu toujours compris. Une perte reste au propriétaire, sauf si elle
- * est partagée (partage = 'oui'). Un transfert (stock ramené ailleurs, ou retiré) sort sans argent.
+ * propriétaire. Le bénéfice d'une vente va à ses bénéficiaires, le propriétaire du stock vendu toujours
+ * compris. Depuis la 1.4, chaque vente garde ses bénéficiaires et leurs parts ("id:parts") : changer le lot
+ * ne change plus les ventes faites. Sans liste (saisie d'avant), les concernés du lot. Une perte reste au
+ * propriétaire, sauf si elle est partagée (partage = 'oui'), avec la même règle de liste.
+ * Un transfert (stock ramené ailleurs, ou retiré) sort sans argent.
  */
 function calculerParAcheteur(entree) {
   const exact = {};
@@ -117,20 +128,31 @@ function calculerParAcheteur(entree) {
     let resultat = 0;
     let entrees = 0, coutEntrees = 0;
     const beneficeLot = {};
+    const ventes = []; // chaque vente ou perte partagée, pour l'affichage : qui touche combien
 
     // Partage un montant (bénéfice ou perte) entre des membres, au prorata de leurs parts.
-    const partager = (montant, ids) => {
-      const tot = ids.reduce((a, id) => a + partsDe(id), 0);
+    const partager = (montant, liste) => {
+      const tot = liste.reduce((a, b) => a + b.parts, 0);
       if (Math.abs(montant) > 1e-9 && !tot) throw new Error('Il faut au moins une personne concernée par chaque lot qui a un résultat.');
-      for (const id of ids) {
-        const part = montant * partsDe(id) / tot;
-        ajouter(id, part);
-        benefice[id] = (benefice[id] || 0) + part;
-        beneficeLot[id] = (beneficeLot[id] || 0) + part;
-        parts[id] = (parts[id] || 0) + partsDe(id);
+      const repartition = {};
+      for (const b of liste) {
+        const part = tot ? montant * b.parts / tot : 0;
+        ajouter(b.id, part);
+        benefice[b.id] = (benefice[b.id] || 0) + part;
+        beneficeLot[b.id] = (beneficeLot[b.id] || 0) + part;
+        parts[b.id] = (parts[b.id] || 0) + b.parts;
+        repartition[b.id] = part;
       }
+      return repartition;
     };
-    const defaut = () => actifs.map(c => c.membre_id);
+    // Liste figée de la saisie, sinon les concernés du lot. Le propriétaire du stock sorti est toujours dedans.
+    const liste = (m, proprietaires) => {
+      const lus = lireBeneficiaires(m.beneficiaires);
+      const l = (lus.length ? lus : actifs.map(c => ({ id: c.membre_id, parts: null })))
+        .map(b => ({ id: b.id, parts: b.parts === null || !(b.parts >= 0) ? partsDe(b.id) : b.parts }));
+      for (const [id] of proprietaires) if (!l.some(b => b.id === id)) l.push({ id, parts: partsDe(id) });
+      return l.filter(b => b.parts > 0);
+    };
 
     for (const m of mvts) {
       const q = Number(m.quantite);
@@ -170,15 +192,17 @@ function calculerParAcheteur(entree) {
       if (m.type === 'vente') {
         for (const [id, c] of proprietaires) { ajouter(id, c); ligne(id).rembourse += c; }
         ajouter(m.membre_id, -Number(m.montant_total));
-        const choisis = String(m.beneficiaires || '').split(',').map(x => x.trim()).filter(Boolean);
-        const ids = [...new Set([...(choisis.length ? choisis : defaut()), ...proprietaires.map(([id]) => id)])];
         const gain = Number(m.montant_total) - cout;
-        partager(gain, ids);
+        const l = liste(m, proprietaires);
+        const repartition = partager(gain, l);
+        ventes.push({ id: m.id, type: 'vente', gain, cout, parts: Object.fromEntries(l.map(b => [b.id, b.parts])), repartition, rembourse: Object.fromEntries(proprietaires) });
         resultat += gain;
       } else if (m.partage === 'oui') {
-        // Perte partagée : le propriétaire est remboursé, la perte se répartit entre les concernés du lot.
+        // Perte partagée : le propriétaire est remboursé, la perte se répartit entre les bénéficiaires.
         for (const [id, c] of proprietaires) { ajouter(id, c); ligne(id).rembourse += c; }
-        partager(-cout, [...new Set([...defaut(), ...proprietaires.map(([id]) => id)])]);
+        const l = liste(m, proprietaires);
+        const repartition = partager(-cout, l);
+        ventes.push({ id: m.id, type: 'perte', gain: -cout, cout, parts: Object.fromEntries(l.map(b => [b.id, b.parts])), repartition, rembourse: Object.fromEntries(proprietaires) });
         resultat -= cout;
       }
     }
@@ -191,6 +215,7 @@ function calculerParAcheteur(entree) {
       cout_moyen: entrees > 0 ? coutEntrees / entrees : 0,
       stock: Object.values(reste).reduce((a, s) => a + s.quantite, 0),
       resultat, stock_par_membre: reste, detail, benefice: arrondirTout(beneficeLot),
+      ventes: ventes.map(v => ({ ...v, gain: Math.round(v.gain), cout: Math.round(v.cout), repartition: arrondirTout(v.repartition), rembourse: arrondirTout(v.rembourse) })),
     };
   }
 
@@ -247,4 +272,4 @@ function lireMontant(texte) {
   return Math.round(Number(m[1]) * facteur * 100) / 100;
 }
 
-if (typeof module !== 'undefined') module.exports = { calculerSoiree, virementsMinimaux, cumulerSoldes, lireMontant };
+if (typeof module !== 'undefined') module.exports = { calculerSoiree, virementsMinimaux, cumulerSoldes, lireMontant, lireBeneficiaires, ecrireBeneficiaires };
