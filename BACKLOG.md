@@ -25,6 +25,15 @@ Rangé le 23/12 : les points 1 à 48, 50 à 60 et 62 à 69 sont livrés (1.1 à 
       - **Supabase** : gratuit (500 Mo), mais projet mis en pause après 1 semaine sans activité. Pro = 25 $/mois sans pause.
     - **Condition si on choisit Supabase gratuit** : un déclencheur Apps Script (compte dawnfallcorp) fait une vraie lecture sur la base **chaque jour** à heure fixe. Pas tous les 20 jours ni au hasard : la pause tombe après 7 jours. Supabase précise que ce n'est pas garanti : prévoir de réveiller le projet à la main si besoin.
 
+71. **Onglet Blueprints : qui possède quoi** (demandé par Alex le 23/12, **plus tard**). Un onglet dans l'app de compta, avec la même connexion Discord et la même liste de membres. Un blueprint appris reste acquis : pas de quantité ni de lieu à suivre.
+    - **Usage** : chaque membre coche ses blueprints. La corpo cherche un objet et voit qui peut le fabriquer. Une liste montre les blueprints que personne n'a.
+    - **Liste des blueprints** : dans le Sheet DATA BASE, onglet à part, importé comme le catalogue des marchandises. Alex le met à jour après un patch, sans toucher au code. Source à choisir au développement (wiki ou outil communautaire à jour), avec la version du jeu affichée.
+    - **Stockage** : un onglet « Blueprints_membres » avec une ligne par membre et par blueprint possédé (membre, blueprint, date). On n'écrit que les lignes cochées ou décochées. L'onglet n'est chargé qu'à l'ouverture de la page Blueprints, pour ne pas ralentir la soirée.
+    - **Saisie** : étape 1, cases à cocher avec recherche et filtre par type. Étape 2, si besoin : le membre dépose son `Game.log` dans la page, le navigateur le lit sur place et propose les blueprints trouvés à cocher. Le fichier n'est jamais envoyé au serveur.
+    - **Risque** : les conditions de CIG interdisent les logiciels non autorisés qui collectent des infos du jeu. Aucun accord écrit trouvé pour `Game.log`. L'étape 2 se décide à part, après relecture des conditions.
+    - **NexusApp** (github.com/T3SoD/NexusApp) lit déjà `Game.log`. Son code peut montrer le format des lignes. Licence pas encore vérifiée : la lire avant d'en reprendre quoi que ce soit.
+    - **Recommandation de Claude** : faire d'abord l'étape 1 seule. C'est la plus simple et elle ne pose aucun risque CIG. L'étape 2 vient ensuite, si cocher à la main s'avère trop long.
+
 61. **Tableau des capacités de transport** (demandé par Alex le 23/12, **plus tard, dans une autre version** : pas dans la prochaine). Un tableau des SCU transportables par les principaux vaisseaux de transport. Les capacités changent avec les patchs : les prendre dans une source à jour au moment du développement (pas de mémoire), et afficher la version du jeu et la date du relevé. Idéalement dans le Sheet DATA BASE de la corpo, comme le catalogue, pour pouvoir le mettre à jour sans toucher au code.
 
 ## Fait
