@@ -15,7 +15,7 @@ Rangé le 23/12 : les points 1 à 48, 50 à 60 et 62 à 69 sont livrés (1.1 à 
     - La quantité vendue se répartit toute seule : on vide un stock, puis le suivant. Chaque ligne reste modifiable. Le total des lignes doit égaler la quantité vendue.
     - Le calcul enregistre une part de vente par stock, pour rembourser chaque acheteur de son coût. Le partage du bénéfice (point 57) reste celui de la vente.
     - **Ordre validé par Alex le 23/12** : d'abord le stock du vendeur, puis les autres, du plus ancien achat au plus récent. C'est l'ordre par défaut. On peut le changer à chaque vente avec les barres.
-    - **À valider par Alex** : garder « Commun au prorata » ou le remplacer par ce choix.
+    - **Validé par Alex le 23/12** : on retire « Commun au prorata » de la fenêtre de vente. Les ventes déjà faites avec cette option ne changent pas : le calcul doit toujours les lire.
 
 **Plus tard, si besoin seulement :**
 
