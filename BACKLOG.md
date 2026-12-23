@@ -8,6 +8,15 @@ Rangé le 23/12 : les points 1 à 48, 50 à 60 et 62 à 69 sont livrés (1.1 à 
 
 **À vérifier en réel** (pas de code) : connexion PC et téléphone en même temps (point 7, correctif livré en 1.1, jamais testé en vrai).
 
+**Prochaine version :**
+
+70. **Vendre depuis plusieurs stocks en une fois** (demandé par Alex le 23/12). Aujourd'hui, « Stock de » prend un seul propriétaire, ou « Commun au prorata ». Si un lot a plusieurs stocks et qu'on vend tout d'un coup, il faut deux saisies.
+    - Dans la vente, une ligne par stock du lot : le nom, la quantité disponible, une barre qui glisse et un bouton « Max ».
+    - La quantité vendue se répartit toute seule : on vide un stock, puis le suivant. Chaque ligne reste modifiable. Le total des lignes doit égaler la quantité vendue.
+    - Le calcul enregistre une part de vente par stock, pour rembourser chaque acheteur de son coût. Le partage du bénéfice (point 57) reste celui de la vente.
+    - **À valider par Alex** : l'ordre dans lequel on vide les stocks. Proposition de Claude : d'abord le stock du vendeur, puis les autres du plus gros au plus petit.
+    - « Commun au prorata » : à garder ou à remplacer par ce choix ? À trancher au développement.
+
 **Plus tard, si besoin seulement :**
 
 49. **Plus tard, seulement si 44 à 48 ne suffisent pas** : changer de socle (Firebase ou Supabase). Refonte du serveur.
