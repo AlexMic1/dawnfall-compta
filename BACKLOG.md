@@ -22,6 +22,9 @@ Rangé le 21/12 : les points 1 à 48 et 50 à 56 sont livrés (1.1, 1.2, 1.3 : s
 
 58. **Détail derrière les virements** (lié au 57, demandé par Alex le 23/12). Les virements proposés sont calculés sur le solde net de chaque membre pour la soirée (le plus gros débiteur paie le plus gros créancier). Un virement mélange donc plusieurs ventes et ne se rattache pas toujours à une seule. Proposition : le virement reste simple, et un appui sur un membre ouvre le détail de son solde : avances remboursées, part de bénéfice vente par vente (avec les parts), argent encaissé à reverser.
 
+59. **Butin dans un lot à part** (validé par Alex le 23/12). Aujourd'hui, un achat et un butin de la même marchandise dans la même soirée finissent dans le même lot : le butin à 0 aUEC fait baisser le coût moyen, ce qui ralentit le remboursement de l'acheteur et peut partager le butin avec la mauvaise équipe. Faire : la touche Butin crée son propre lot (« Butin Elespo »), séparé du lot acheté. À la vente, l'app propose par défaut le lot acheté, pas le butin.
+60. **Prix unitaire suggéré** (idée d'Alex, 23/12). Si une marchandise a déjà un prix unitaire saisi dans la soirée, l'app le propose pour chaque nouvel achat ou vente de cette marchandise. Précisions proposées par Claude, à valider : prix d'achat et prix de vente gardés séparés ; prix du même lieu en priorité ; champ mis en mode « Par unité » ; valeur modifiable et marquée « suggéré ».
+
 ## Fait
 
 ### Détail des points 46 à 48 et 51 à 56 (livrés dans la 1.3, 21/12)
