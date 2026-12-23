@@ -20,6 +20,8 @@ Rangé le 21/12 : les points 1 à 48 et 50 à 56 sont livrés (1.1, 1.2, 1.3 : s
     Proposition (à valider) : pas de sous-lot créé par la vente. Chaque vente et chaque perte partagée enregistre toujours sa liste de bénéficiaires avec leurs parts, telle qu'elle est à la saisie. Les pastilles du lot ne servent plus qu'à pré-cocher les ventes suivantes. Chaque vente affiche ses bénéficiaires dans le détail du lot. Ventes déjà saisies avec une liste vide : on les fige avec la liste du moment de la mise à jour (aucun chiffre ne bouge ce jour-là).
     Validé par Alex le 23/12 (piste sans sous-lot), avec un ajout : le détail du lot liste les ventes déjà faites. Pour chaque vente : date, quantité, prix, vendeur, « Stock de », et la répartition du bénéfice (qui touche combien, avec ses parts).
 
+58. **Détail derrière les virements** (lié au 57, demandé par Alex le 23/12). Les virements proposés sont calculés sur le solde net de chaque membre pour la soirée (le plus gros débiteur paie le plus gros créancier). Un virement mélange donc plusieurs ventes et ne se rattache pas toujours à une seule. Proposition : le virement reste simple, et un appui sur un membre ouvre le détail de son solde : avances remboursées, part de bénéfice vente par vente (avec les parts), argent encaissé à reverser.
+
 ## Fait
 
 ### Détail des points 46 à 48 et 51 à 56 (livrés dans la 1.3, 21/12)
