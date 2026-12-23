@@ -35,6 +35,12 @@ Rangé le 21/12 : les points 1 à 48 et 50 à 56 sont livrés (1.1, 1.2, 1.3 : s
 
 64. **Rappel « en soute » dans l'achat** (idée d'Alex, validée le 23/12 : doit être bien visible). En haut de la fenêtre Achat, au-dessus des champs : un encadré avec filet orange et icône, texte « Déclare seulement ce qui est chargé en soute. » Pas de fenêtre de confirmation ni de case à cocher. Vérifier la visibilité sur PC et téléphone au développement.
 
+65. **Alerte sur un prix inhabituel** (validé par Alex le 23/12, lié au 60). Si le prix unitaire saisi s'écarte beaucoup de la référence (dernier prix de la même marchandise et du même type dans la soirée, sinon dans les soirées précédentes), l'app demande « Tu es sûr ? » avant d'enregistrer. Cas réel : une vente saisie à 734 au lieu de 734 000 le 21/12. Seuil proposé par Claude, à valider : moins de la moitié ou plus du double de la référence. Pas d'alerte sans référence.
+66. **Aperçu avant d'enregistrer une vente** (validé par Alex le 23/12, lié au 57). En bas de la fenêtre, avant de valider : qui est remboursé de combien, le bénéfice total et la part de chacun (exemple : « Tu es remboursé de 324 000. Bénéfice 537 840 : 153 669 chacun, 76 834 pour Chris. »). Mis à jour à chaque changement de champ.
+67. **Bouton « Tout vendre »** (validé par Alex le 23/12). Il remplit la quantité avec le stock restant (du « Stock de » choisi).
+68. **Fenêtre de vente plus courte** (validé par Alex le 23/12, à faire avec le 57). Lot, quantité et prix visibles. Le reste (vendeur, Stock de, partage) tient sur une ligne de résumé, par exemple « Encaissé par toi, ton stock, partagé à 4 », avec un bouton Modifier qui déplie les champs.
+69. **« Stock de » caché s'il n'y a qu'un propriétaire** (validé par Alex le 23/12). Le champ ne s'affiche que s'il y a un vrai choix.
+
 ## Fait
 
 ### Détail des points 46 à 48 et 51 à 56 (livrés dans la 1.3, 21/12)
