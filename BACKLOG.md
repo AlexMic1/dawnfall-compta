@@ -14,8 +14,8 @@ Rangé le 23/12 : les points 1 à 48, 50 à 60 et 62 à 69 sont livrés (1.1 à 
     - Dans la vente, une ligne par stock du lot : le nom, la quantité disponible, une barre qui glisse et un bouton « Max ».
     - La quantité vendue se répartit toute seule : on vide un stock, puis le suivant. Chaque ligne reste modifiable. Le total des lignes doit égaler la quantité vendue.
     - Le calcul enregistre une part de vente par stock, pour rembourser chaque acheteur de son coût. Le partage du bénéfice (point 57) reste celui de la vente.
-    - **À valider par Alex** : l'ordre dans lequel on vide les stocks. Proposition de Claude : d'abord le stock du vendeur, puis les autres du plus gros au plus petit.
-    - « Commun au prorata » : à garder ou à remplacer par ce choix ? À trancher au développement.
+    - **Ordre validé par Alex le 23/12** : d'abord le stock du vendeur, puis les autres, du plus ancien achat au plus récent. C'est l'ordre par défaut. On peut le changer à chaque vente avec les barres.
+    - **À valider par Alex** : garder « Commun au prorata » ou le remplacer par ce choix.
 
 **Plus tard, si besoin seulement :**
 
